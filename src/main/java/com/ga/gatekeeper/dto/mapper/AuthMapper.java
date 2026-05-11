@@ -1,6 +1,7 @@
 package com.ga.gatekeeper.dto.mapper;
 
 import com.ga.gatekeeper.dto.request.auth.RegisterRequest;
+import com.ga.gatekeeper.dto.response.auth.LoginResponse;
 import com.ga.gatekeeper.dto.response.auth.RegisterResponse;
 import com.ga.gatekeeper.model.User;
 import org.mapstruct.Mapper;
@@ -19,4 +20,6 @@ public interface AuthMapper {
     User toUser(RegisterRequest request, String passHash);
 
     RegisterResponse toRegisterResponse(User user);
+
+    LoginResponse toLoginResponse(User user);
 }
