@@ -1,11 +1,16 @@
 package com.ga.gatekeeper.service;
 
 import com.ga.gatekeeper.dto.mapper.AuthMapper;
+import com.ga.gatekeeper.dto.request.auth.LoginRequest;
 import com.ga.gatekeeper.dto.request.auth.RegisterRequest;
+import com.ga.gatekeeper.dto.response.auth.LoginResponse;
 import com.ga.gatekeeper.dto.response.auth.RegisterResponse;
 import com.ga.gatekeeper.exception.DuplicateEmailException;
+import com.ga.gatekeeper.exception.EmailNotVerifiedException;
 import com.ga.gatekeeper.model.User;
 import com.ga.gatekeeper.repository.UserRepository;
+import com.ga.gatekeeper.security.GatekeeperUserDetails;
+import com.ga.gatekeeper.security.JwtUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -13,14 +18,23 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.ResponseCookie;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
@@ -34,11 +48,23 @@ class AuthServiceTest {
     @Mock
     private AuthMapper authMapper;
 
+    @Mock
+    private AuthenticationManager authenticationManager;
+
+    @Mock
+    private JwtUtils jwtUtils;
+
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
-        authService = new AuthService(userRepository, passwordEncoder, authMapper);
+        authService = new AuthService(
+                userRepository,
+                passwordEncoder,
+                authMapper,
+                authenticationManager,
+                jwtUtils
+        );
     }
 
     @Test
@@ -77,7 +103,7 @@ class AuthServiceTest {
         verify(userRepository).save(userCaptor.capture());
         User savedUser = userCaptor.getValue();
         assertThat(savedUser.getPassword()).isEqualTo("hashed-password");
-        assertThat(savedUser.isActive()).isEqualTo(true);
+        assertThat(savedUser.isActive()).isTrue();
         assertThat(savedUser.isEmailVerified()).isFalse();
         assertThat(savedUser.getUserPlatformRoles()).isEmpty();
     }
@@ -92,5 +118,120 @@ class AuthServiceTest {
                 .isInstanceOf(DuplicateEmailException.class);
 
         verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    @DisplayName("Should login verified user and issue JWT cookie with platform role codes")
+    void shouldLoginVerifiedUserAndIssueJwtCookie() {
+        LoginRequest request = new LoginRequest("user@example.com", "password123");
+        UUID userId = UUID.randomUUID();
+
+        User user = new User();
+        user.setId(userId);
+        user.setEmail("user@example.com");
+        user.setFullName("Test User");
+        user.setPassword("hashed-password");
+        user.setActive(true);
+        user.setEmailVerified(true);
+
+        GatekeeperUserDetails userDetails = new GatekeeperUserDetails(user, List.of("PLATFORM_ADMIN"));
+        Authentication authentication = new UsernamePasswordAuthenticationToken(
+                userDetails,
+                null,
+                userDetails.getAuthorities()
+        );
+        ResponseCookie cookie = ResponseCookie.from(JwtUtils.ACCESS_TOKEN_COOKIE_NAME, "jwt-token").build();
+
+        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
+                .thenReturn(authentication);
+        when(jwtUtils.generateToken(userId, "user@example.com", List.of("PLATFORM_ADMIN")))
+                .thenReturn("jwt-token");
+        when(jwtUtils.buildAuthCookie("jwt-token")).thenReturn(cookie);
+        when(authMapper.toLoginResponse(user)).thenReturn(new LoginResponse(userId, "user@example.com", "Test User"));
+
+        AuthService.LoginResult result = authService.login(request);
+
+        assertThat(result.response().id()).isEqualTo(userId);
+        assertThat(result.response().email()).isEqualTo("user@example.com");
+        assertThat(result.response().fullName()).isEqualTo("Test User");
+        assertThat(result.cookie()).isEqualTo(cookie);
+
+        verify(authenticationManager).authenticate(any(UsernamePasswordAuthenticationToken.class));
+        verify(jwtUtils).generateToken(eq(userId), eq("user@example.com"), eq(List.of("PLATFORM_ADMIN")));
+    }
+
+    @Test
+    @DisplayName("Should login verified user with no platform roles and issue JWT with empty role list")
+    void shouldLoginVerifiedUserWithNoPlatformRoles() {
+        LoginRequest request = new LoginRequest("user@example.com", "password123");
+        UUID userId = UUID.randomUUID();
+
+        User user = new User();
+        user.setId(userId);
+        user.setEmail("user@example.com");
+        user.setFullName("Test User");
+        user.setActive(true);
+        user.setEmailVerified(true);
+
+        GatekeeperUserDetails userDetails = new GatekeeperUserDetails(user, List.of());
+        Authentication authentication = new UsernamePasswordAuthenticationToken(
+                userDetails,
+                null,
+                userDetails.getAuthorities()
+        );
+
+        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
+                .thenReturn(authentication);
+        when(jwtUtils.generateToken(userId, "user@example.com", List.of())).thenReturn("jwt-token");
+        when(jwtUtils.buildAuthCookie("jwt-token")).thenReturn(
+                ResponseCookie.from(JwtUtils.ACCESS_TOKEN_COOKIE_NAME, "jwt-token").build()
+        );
+        when(authMapper.toLoginResponse(user)).thenReturn(new LoginResponse(userId, "user@example.com", "Test User"));
+
+        authService.login(request);
+
+        verify(jwtUtils).generateToken(userId, "user@example.com", List.of());
+    }
+
+    @Test
+    @DisplayName("Should reject invalid credentials")
+    void shouldRejectInvalidCredentials() {
+        LoginRequest request = new LoginRequest("user@example.com", "wrong-password");
+        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
+                .thenThrow(new BadCredentialsException("Bad credentials"));
+
+        assertThatThrownBy(() -> authService.login(request))
+                .isInstanceOf(BadCredentialsException.class);
+
+        verify(jwtUtils, never()).generateToken(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Should reject login when email is not verified")
+    void shouldRejectLoginWhenEmailNotVerified() {
+        LoginRequest request = new LoginRequest("user@example.com", "password123");
+        UUID userId = UUID.randomUUID();
+
+        User user = new User();
+        user.setId(userId);
+        user.setEmail("user@example.com");
+        user.setFullName("Test User");
+        user.setActive(true);
+        user.setEmailVerified(false);
+
+        GatekeeperUserDetails userDetails = new GatekeeperUserDetails(user, List.of());
+        Authentication authentication = new UsernamePasswordAuthenticationToken(
+                userDetails,
+                null,
+                userDetails.getAuthorities()
+        );
+
+        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
+                .thenReturn(authentication);
+
+        assertThatThrownBy(() -> authService.login(request))
+                .isInstanceOf(EmailNotVerifiedException.class);
+
+        verify(jwtUtils, never()).generateToken(any(), any(), any());
     }
 }
