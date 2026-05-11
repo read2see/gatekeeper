@@ -2,7 +2,10 @@ package com.ga.gatekeeper.dto.mapper;
 
 import com.ga.gatekeeper.dto.request.auth.RegisterRequest;
 import com.ga.gatekeeper.dto.response.auth.LoginResponse;
+import com.ga.gatekeeper.dto.response.auth.MeResponse;
 import com.ga.gatekeeper.dto.response.auth.RegisterResponse;
+
+import java.util.List;
 import com.ga.gatekeeper.model.User;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -22,4 +25,6 @@ public interface AuthMapper {
     RegisterResponse toRegisterResponse(User user);
 
     LoginResponse toLoginResponse(User user);
+
+    MeResponse toMeResponse(User user, List<String> platformRoles);
 }

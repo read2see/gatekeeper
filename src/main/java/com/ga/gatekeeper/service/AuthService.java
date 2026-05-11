@@ -4,6 +4,7 @@ import com.ga.gatekeeper.dto.mapper.AuthMapper;
 import com.ga.gatekeeper.dto.request.auth.LoginRequest;
 import com.ga.gatekeeper.dto.request.auth.RegisterRequest;
 import com.ga.gatekeeper.dto.response.auth.LoginResponse;
+import com.ga.gatekeeper.dto.response.auth.MeResponse;
 import com.ga.gatekeeper.dto.response.auth.RegisterResponse;
 import com.ga.gatekeeper.exception.DuplicateEmailException;
 import com.ga.gatekeeper.exception.EmailNotVerifiedException;
@@ -15,10 +16,13 @@ import jakarta.transaction.Transactional;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -83,6 +87,40 @@ public class AuthService {
 
     public ResponseCookie logout() {
         return jwtUtils.clearAuthCookie();
+    }
+
+    @Transactional
+    public MeResponse me() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Not authenticated");
+        }
+
+        String email = resolveAuthenticatedEmail(authentication);
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        List<String> platformRoleCodes = extractPlatformRoleCodes(authentication);
+        return authMapper.toMeResponse(user, platformRoleCodes);
+    }
+
+    private static String resolveAuthenticatedEmail(Authentication authentication) {
+        Object principal = authentication.getPrincipal();
+        if (principal instanceof GatekeeperUserDetails userDetails) {
+            return userDetails.getUsername();
+        }
+        if (principal instanceof String email && !"anonymousUser".equals(email)) {
+            return email;
+        }
+        throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Not authenticated");
+    }
+
+    private static List<String> extractPlatformRoleCodes(Authentication authentication) {
+        return authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .filter(authority -> authority.startsWith("ROLE_"))
+                .map(authority -> authority.substring("ROLE_".length()))
+                .toList();
     }
 
     public record LoginResult(LoginResponse response, ResponseCookie cookie) {

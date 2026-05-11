@@ -4,6 +4,7 @@ import com.ga.gatekeeper.dto.mapper.AuthMapper;
 import com.ga.gatekeeper.dto.request.auth.LoginRequest;
 import com.ga.gatekeeper.dto.request.auth.RegisterRequest;
 import com.ga.gatekeeper.dto.response.auth.LoginResponse;
+import com.ga.gatekeeper.dto.response.auth.MeResponse;
 import com.ga.gatekeeper.dto.response.auth.RegisterResponse;
 import com.ga.gatekeeper.exception.DuplicateEmailException;
 import com.ga.gatekeeper.exception.EmailNotVerifiedException;
@@ -18,15 +19,20 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+
+import org.springframework.web.server.ResponseStatusException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -233,5 +239,83 @@ class AuthServiceTest {
                 .isInstanceOf(EmailNotVerifiedException.class);
 
         verify(jwtUtils, never()).generateToken(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Should return current user profile from security context")
+    void shouldReturnCurrentUserProfile() {
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setEmail("user@example.com");
+        user.setFullName("Test User");
+        user.setEmailVerified(true);
+
+        Authentication authentication = new UsernamePasswordAuthenticationToken(
+                "user@example.com",
+                null,
+                List.of()
+        );
+        SecurityContextHolder.getContext().setAuthentication(authentication);
+
+        when(userRepository.findByEmail("user@example.com")).thenReturn(Optional.of(user));
+        when(authMapper.toMeResponse(user, List.of())).thenReturn(
+                new MeResponse(userId, "user@example.com", "Test User", true, List.of())
+        );
+
+        try {
+            MeResponse response = authService.me();
+
+            assertThat(response.id()).isEqualTo(userId);
+            assertThat(response.email()).isEqualTo("user@example.com");
+            assertThat(response.fullName()).isEqualTo("Test User");
+            assertThat(response.emailVerified()).isTrue();
+            assertThat(response.platformRoles()).isEmpty();
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    @DisplayName("Should return platform roles from security context on me")
+    void shouldReturnPlatformRolesFromSecurityContext() {
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setEmail("admin@example.com");
+        user.setFullName("Admin User");
+        user.setEmailVerified(true);
+
+        GatekeeperUserDetails userDetails = new GatekeeperUserDetails(user, List.of("PLATFORM_ADMIN"));
+        Authentication authentication = new UsernamePasswordAuthenticationToken(
+                userDetails,
+                null,
+                userDetails.getAuthorities()
+        );
+        SecurityContextHolder.getContext().setAuthentication(authentication);
+
+        when(userRepository.findByEmail("admin@example.com")).thenReturn(Optional.of(user));
+        when(authMapper.toMeResponse(user, List.of("PLATFORM_ADMIN"))).thenReturn(
+                new MeResponse(userId, "admin@example.com", "Admin User", true, List.of("PLATFORM_ADMIN"))
+        );
+
+        try {
+            MeResponse response = authService.me();
+
+            assertThat(response.platformRoles()).containsExactly("PLATFORM_ADMIN");
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    @DisplayName("Should reject me when not authenticated")
+    void shouldRejectMeWhenNotAuthenticated() {
+        SecurityContextHolder.clearContext();
+
+        assertThatThrownBy(() -> authService.me())
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 }
