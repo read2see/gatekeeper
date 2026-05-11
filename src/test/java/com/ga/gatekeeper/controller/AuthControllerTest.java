@@ -1,5 +1,8 @@
 package com.ga.gatekeeper.controller;
 
+import com.ga.gatekeeper.model.User;
+import com.ga.gatekeeper.repository.UserRepository;
+import com.ga.gatekeeper.security.JwtUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.hamcrest.Matchers.notNullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -21,6 +26,9 @@ class AuthControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private UserRepository userRepository;
 
     @Test
     @DisplayName("Should return 201 for valid registration")
@@ -60,7 +68,7 @@ class AuthControllerTest {
     }
 
     @Test
-    @DisplayName("Should return 409 when email is already registered")
+    @DisplayName("Should return generic 400 when email is already registered")
     void shouldRejectDuplicateEmail() throws Exception {
         String payload = """
                 {
@@ -84,5 +92,131 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.field_errors.email").value("Email or password are invalid"))
                 .andExpect(jsonPath("$.field_errors.password").value("Email or password are invalid"))
                 .andExpect(jsonPath("$.field_errors.fullName").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("Should return 200 and Set-Cookie for verified user login")
+    void shouldLoginAndSetAuthCookie() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "login-user@example.com",
+                                  "password": "password123",
+                                  "full_name": "Login User"
+                                }
+                                """))
+                .andExpect(status().isCreated());
+
+        verifyUserEmail("login-user@example.com");
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "login-user@example.com",
+                                  "password": "password123"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(header().exists("Set-Cookie"))
+                .andExpect(cookie().exists(JwtUtils.ACCESS_TOKEN_COOKIE_NAME))
+                .andExpect(jsonPath("$.email").value("login-user@example.com"))
+                .andExpect(jsonPath("$.full_name").value("Login User"))
+                .andExpect(jsonPath("$.id").value(notNullValue()));
+    }
+
+    @Test
+    @DisplayName("Should return 403 when email is not verified")
+    void shouldRejectLoginWhenEmailNotVerified() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "unverified@example.com",
+                                  "password": "password123",
+                                  "full_name": "Unverified User"
+                                }
+                                """))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "unverified@example.com",
+                                  "password": "password123"
+                                }
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.message").value("Email must be verified before login"))
+                .andExpect(jsonPath("$.field_errors.email").value("Email must be verified before login"));
+    }
+
+    @Test
+    @DisplayName("Should return 401 for invalid login credentials")
+    void shouldRejectInvalidLoginCredentials() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "bad-login@example.com",
+                                  "password": "password123",
+                                  "full_name": "Bad Login User"
+                                }
+                                """))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "bad-login@example.com",
+                                  "password": "wrong-password"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.message").value("Email or password are invalid"))
+                .andExpect(jsonPath("$.field_errors.email").value("Email or password are invalid"))
+                .andExpect(jsonPath("$.field_errors.password").value("Email or password are invalid"));
+    }
+
+    @Test
+    @DisplayName("Should return 401 when login email is unknown")
+    void shouldRejectUnknownLoginEmail() throws Exception {
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "missing@example.com",
+                                  "password": "password123"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Email or password are invalid"));
+    }
+
+    @Test
+    @DisplayName("Should return 400 for invalid login payload")
+    void shouldRejectInvalidLoginPayload() throws Exception {
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "",
+                                  "password": ""
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.field_errors.email").exists())
+                .andExpect(jsonPath("$.field_errors.password").exists());
+    }
+
+    private void verifyUserEmail(String email) {
+        User user = userRepository.findByEmail(email).orElseThrow();
+        user.setEmailVerified(true);
+        userRepository.save(user);
     }
 }
