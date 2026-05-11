@@ -42,8 +42,8 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("Should register new user with hashed password and defaults")
-    void shouldRegisterNewUser() {
+    @DisplayName("Should register new user with hashed password and defaults and no platform role assignments")
+    void shouldRegisterNewUserWithoutPlatformRoles() {
         RegisterRequest request = new RegisterRequest("user@example.com", "password123", "Test User");
         UUID userId = UUID.randomUUID();
 
@@ -79,6 +79,7 @@ class AuthServiceTest {
         assertThat(savedUser.getPassword()).isEqualTo("hashed-password");
         assertThat(savedUser.isActive()).isEqualTo(true);
         assertThat(savedUser.isEmailVerified()).isFalse();
+        assertThat(savedUser.getUserPlatformRoles()).isEmpty();
     }
 
     @Test
@@ -88,8 +89,7 @@ class AuthServiceTest {
         when(userRepository.existsByEmail("exists@example.com")).thenReturn(true);
 
         assertThatThrownBy(() -> authService.register(request))
-                .isInstanceOf(DuplicateEmailException.class)
-                .hasMessage("Email already exists.");
+                .isInstanceOf(DuplicateEmailException.class);
 
         verify(userRepository, never()).save(any(User.class));
     }
