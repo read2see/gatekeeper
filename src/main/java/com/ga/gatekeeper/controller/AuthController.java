@@ -1,15 +1,19 @@
 package com.ga.gatekeeper.controller;
 
+import com.ga.gatekeeper.dto.request.auth.LoginRequest;
 import com.ga.gatekeeper.dto.request.auth.RegisterRequest;
+import com.ga.gatekeeper.dto.response.auth.LoginResponse;
 import com.ga.gatekeeper.dto.response.auth.RegisterResponse;
 import com.ga.gatekeeper.service.AuthService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -27,5 +31,13 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     public RegisterResponse register(@Valid @RequestBody RegisterRequest registerRequest) {
         return authService.register(registerRequest);
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest loginRequest) {
+        AuthService.LoginResult result = authService.login(loginRequest);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, result.cookie().toString())
+                .body(result.response());
     }
 }
