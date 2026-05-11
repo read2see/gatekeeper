@@ -199,6 +199,17 @@ class AuthControllerTest {
     }
 
     @Test
+    @DisplayName("Should return 204 and clear auth cookie on logout")
+    void shouldLogoutAndClearAuthCookie() throws Exception {
+        mockMvc.perform(post("/api/auth/logout"))
+                .andExpect(status().isNoContent())
+                .andExpect(header().exists("Set-Cookie"))
+                .andExpect(cookie().exists(JwtUtils.ACCESS_TOKEN_COOKIE_NAME))
+                .andExpect(cookie().value(JwtUtils.ACCESS_TOKEN_COOKIE_NAME, ""))
+                .andExpect(cookie().maxAge(JwtUtils.ACCESS_TOKEN_COOKIE_NAME, 0));
+    }
+
+    @Test
     @DisplayName("Should return 400 for invalid login payload")
     void shouldRejectInvalidLoginPayload() throws Exception {
         mockMvc.perform(post("/api/auth/login")
