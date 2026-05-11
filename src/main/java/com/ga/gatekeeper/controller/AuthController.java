@@ -40,4 +40,12 @@ public class AuthController {
                 .header(HttpHeaders.SET_COOKIE, result.cookie().toString())
                 .body(result.response());
     }
+
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public ResponseEntity<Void> logout() {
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, authService.logout().toString())
+                .build();
+    }
 }
