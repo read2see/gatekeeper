@@ -44,6 +44,13 @@ class SecurityConfigTest {
     }
 
     @Test
+    @DisplayName("Should allow unauthenticated users to access logout endpoint")
+    void logoutEndpointShouldBePublic() throws Exception {
+        mockMvc.perform(post("/api/auth/logout"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
     @DisplayName("Should reject unauthenticated users from protected endpoints")
     void protectedEndpointShouldRequireAuthentication() throws Exception {
         mockMvc.perform(get("/api/auth/protected"))
