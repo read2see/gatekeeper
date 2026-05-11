@@ -81,6 +81,10 @@ public class AuthService {
         return authMapper.toRegisterResponse(saved);
     }
 
+    public ResponseCookie logout() {
+        return jwtUtils.clearAuthCookie();
+    }
+
     public record LoginResult(LoginResponse response, ResponseCookie cookie) {
     }
 }
