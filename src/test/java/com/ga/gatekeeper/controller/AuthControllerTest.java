@@ -78,8 +78,11 @@ class AuthControllerTest {
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.status").value(409))
-                .andExpect(jsonPath("$.message").value("Email already exists."));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Email or password are invalid"))
+                .andExpect(jsonPath("$.field_errors.email").value("Email or password are invalid"))
+                .andExpect(jsonPath("$.field_errors.password").value("Email or password are invalid"))
+                .andExpect(jsonPath("$.field_errors.fullName").doesNotExist());
     }
 }
