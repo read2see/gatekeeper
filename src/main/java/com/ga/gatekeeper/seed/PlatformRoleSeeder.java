@@ -5,10 +5,12 @@ import com.ga.gatekeeper.model.ScopeType;
 import com.ga.gatekeeper.repository.RoleRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 @Component
 @Profile("dev")
+@Order(1)
 public class PlatformRoleSeeder implements CommandLineRunner {
     public static final String PLATFORM_ADMIN_CODE = "PLATFORM_ADMIN";
     private final RoleRepository roleRepository;
