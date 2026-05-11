@@ -1,6 +1,9 @@
 package com.ga.gatekeeper.model;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -28,6 +31,8 @@ public class User {
     private String password;
 
     @Column(nullable = false)
+    @NotBlank(message = "Full name is required")
+    @Size(min = 3, max = 100, message = "Full name must be within 3-100 characters")
     private String fullName;
 
     @Column(nullable = false)

@@ -71,6 +71,48 @@ public class RegisterRequestValidationTest {
     }
 
     @Test
+    @DisplayName("Should reject fullName shorter than 3 characters")
+    void shouldRejectFullNameTooShort() {
+        RegisterRequest request = new RegisterRequest("test@example.com", "password123", "ab");
+
+        Set<ConstraintViolation<RegisterRequest>> violations = validator.validate(request);
+
+        assertThat(hasViolationFor(violations, "fullName")).isTrue();
+    }
+
+    @Test
+    @DisplayName("Should reject fullName longer than 100 characters")
+    void shouldRejectFullNameTooLong() {
+        String fullName = "a".repeat(101);
+        RegisterRequest request = new RegisterRequest("test@example.com", "password123", fullName);
+
+        Set<ConstraintViolation<RegisterRequest>> violations = validator.validate(request);
+
+        assertThat(hasViolationFor(violations, "fullName")).isTrue();
+    }
+
+    @Test
+    @DisplayName("Should accept fullName at minimum length")
+    void shouldAcceptFullNameAtMinimumLength() {
+        RegisterRequest request = new RegisterRequest("test@example.com", "password123", "Joe");
+
+        Set<ConstraintViolation<RegisterRequest>> violations = validator.validate(request);
+
+        assertThat(violations).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Should accept fullName at maximum length")
+    void shouldAcceptFullNameAtMaximumLength() {
+        String fullName = "a".repeat(100);
+        RegisterRequest request = new RegisterRequest("test@example.com", "password123", fullName);
+
+        Set<ConstraintViolation<RegisterRequest>> violations = validator.validate(request);
+
+        assertThat(violations).isEmpty();
+    }
+
+    @Test
     @DisplayName("Should accept valid registeration request")
     void shouldAcceptValidRegisterationRequest() {
         RegisterRequest request = new RegisterRequest("test@example.com", "Passwordpass123!", "tester");
