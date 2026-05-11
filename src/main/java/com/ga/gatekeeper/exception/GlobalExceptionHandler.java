@@ -4,6 +4,8 @@ import com.ga.gatekeeper.dto.response.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -14,6 +16,9 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final String INVALID_EMAIL_OR_PASSWORD_MESSAGE = "Email or password are invalid";
+    private static final String EMAIL_NOT_VERIFIED_MESSAGE = "Email must be verified before login";
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(
@@ -36,19 +41,58 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(DuplicateEmailException.class)
-    public ResponseEntity<ErrorResponse> handleDuplicateEmailException(DuplicateEmailException ex,
-                                                                       HttpServletRequest request) {
+    public ResponseEntity<ErrorResponse> handleDuplicateEmail(
+            DuplicateEmailException ex,
+            HttpServletRequest request
+    ) {
         Map<String, String> fieldErrors = new LinkedHashMap<>();
-        fieldErrors.put("email", "Email or password are invalid");
-        fieldErrors.put("password", "Email or password are invalid");
+        fieldErrors.put("email", INVALID_EMAIL_OR_PASSWORD_MESSAGE);
+        fieldErrors.put("password", INVALID_EMAIL_OR_PASSWORD_MESSAGE);
 
         ErrorResponse body = ErrorResponse.of(
                 HttpStatus.BAD_REQUEST.value(),
                 HttpStatus.BAD_REQUEST.getReasonPhrase(),
-                "Email or password are invalid",
+                INVALID_EMAIL_OR_PASSWORD_MESSAGE,
                 request.getRequestURI(),
                 fieldErrors
         );
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+    }
+
+    @ExceptionHandler({BadCredentialsException.class, DisabledException.class})
+    public ResponseEntity<ErrorResponse> handleAuthenticationFailure(
+            Exception ex,
+            HttpServletRequest request
+    ) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        fieldErrors.put("email", INVALID_EMAIL_OR_PASSWORD_MESSAGE);
+        fieldErrors.put("password", INVALID_EMAIL_OR_PASSWORD_MESSAGE);
+
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.UNAUTHORIZED.value(),
+                HttpStatus.UNAUTHORIZED.getReasonPhrase(),
+                INVALID_EMAIL_OR_PASSWORD_MESSAGE,
+                request.getRequestURI(),
+                fieldErrors
+        );
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(body);
+    }
+
+    @ExceptionHandler(EmailNotVerifiedException.class)
+    public ResponseEntity<ErrorResponse> handleEmailNotVerified(
+            EmailNotVerifiedException ex,
+            HttpServletRequest request
+    ) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        fieldErrors.put("email", EMAIL_NOT_VERIFIED_MESSAGE);
+
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.FORBIDDEN.value(),
+                HttpStatus.FORBIDDEN.getReasonPhrase(),
+                EMAIL_NOT_VERIFIED_MESSAGE,
+                request.getRequestURI(),
+                fieldErrors
+        );
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
     }
 }
