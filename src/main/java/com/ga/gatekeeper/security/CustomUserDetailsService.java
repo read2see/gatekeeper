@@ -1,8 +1,7 @@
 package com.ga.gatekeeper.security;
 
 import com.ga.gatekeeper.model.User;
-import com.ga.gatekeeper.repository.RoleRepository;
-import com.ga.gatekeeper.repository.UserPlatformRepository;
+import com.ga.gatekeeper.repository.UserPlatformRoleRepository;
 import com.ga.gatekeeper.repository.UserRepository;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -15,18 +14,18 @@ import java.util.List;
 public class CustomUserDetailsService implements UserDetailsService {
 
     private final UserRepository userRepository;
-    private final UserPlatformRepository userPlatformRepository;
+    private final UserPlatformRoleRepository userPlatformRoleRepository;
 
-    public CustomUserDetailsService(UserRepository userRepository, UserPlatformRepository userPlatformRepository) {
+    public CustomUserDetailsService(UserRepository userRepository, UserPlatformRoleRepository userPlatformRoleRepository) {
         this.userRepository = userRepository;
-        this.userPlatformRepository = userPlatformRepository;
+        this.userPlatformRoleRepository = userPlatformRoleRepository;
     }
 
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + email));
-        List<String> platformRoleCodes = userPlatformRepository.findByUserId(user.getId()).stream()
+        List<String> platformRoleCodes = userPlatformRoleRepository.findByUserId(user.getId()).stream()
                 .map(assignment -> assignment.getRole().getCode())
                 .toList();
 
