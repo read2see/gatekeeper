@@ -13,6 +13,7 @@ public interface AuthMapper {
     @Mapping(target = "password", source = "passHash")
     @Mapping(target = "emailVerified", constant = "false")
     @Mapping(target = "active", constant = "true")
+    @Mapping(target = "platformRoleAssignments", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     User toUser(RegisterRequest request, String passHash);
