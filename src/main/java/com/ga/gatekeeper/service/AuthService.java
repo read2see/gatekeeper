@@ -6,13 +6,17 @@ import com.ga.gatekeeper.dto.request.auth.RegisterRequest;
 import com.ga.gatekeeper.dto.response.auth.LoginResponse;
 import com.ga.gatekeeper.dto.response.auth.MeResponse;
 import com.ga.gatekeeper.dto.response.auth.RegisterResponse;
+import com.ga.gatekeeper.event.EmailMessage;
+import com.ga.gatekeeper.event.SendEmailEvent;
 import com.ga.gatekeeper.exception.DuplicateEmailException;
 import com.ga.gatekeeper.exception.EmailNotVerifiedException;
+import com.ga.gatekeeper.model.TokenType;
 import com.ga.gatekeeper.model.User;
 import com.ga.gatekeeper.repository.UserRepository;
 import com.ga.gatekeeper.security.GatekeeperUserDetails;
 import com.ga.gatekeeper.security.JwtUtils;
 import jakarta.transaction.Transactional;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -34,19 +38,28 @@ public class AuthService {
     private final AuthMapper authMapper;
     private final AuthenticationManager authenticationManager;
     private final JwtUtils jwtUtils;
+    private final UserTokenService userTokenService;
+    private final ApplicationEventPublisher eventPublisher;
+    private final EmailService emailService;
 
     public AuthService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             AuthMapper authMapper,
             AuthenticationManager authenticationManager,
-            JwtUtils jwtUtils
+            JwtUtils jwtUtils,
+            UserTokenService userTokenService,
+            ApplicationEventPublisher eventPublisher,
+            EmailService emailService
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.authMapper = authMapper;
         this.authenticationManager = authenticationManager;
         this.jwtUtils = jwtUtils;
+        this.userTokenService = userTokenService;
+        this.eventPublisher = eventPublisher;
+        this.emailService = emailService;
     }
 
     @Transactional
@@ -82,6 +95,18 @@ public class AuthService {
 
         User user = authMapper.toUser(request, passwordEncoder.encode(request.password()));
         User saved = userRepository.save(user);
+
+        UserTokenService.IssuedToken issuedToken =
+                userTokenService.issueToken(saved, TokenType.EMAIL_VERIFICATION);
+
+        EmailMessage emailMessage = emailService.forTokenEmail(
+                saved.getEmail(),
+                saved.getFullName(),
+                TokenType.EMAIL_VERIFICATION,
+                issuedToken.rawToken()
+        );
+        eventPublisher.publishEvent(new SendEmailEvent(emailMessage));
+
         return authMapper.toRegisterResponse(saved);
     }
 

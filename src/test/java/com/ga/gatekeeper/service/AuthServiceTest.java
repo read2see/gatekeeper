@@ -6,9 +6,13 @@ import com.ga.gatekeeper.dto.request.auth.RegisterRequest;
 import com.ga.gatekeeper.dto.response.auth.LoginResponse;
 import com.ga.gatekeeper.dto.response.auth.MeResponse;
 import com.ga.gatekeeper.dto.response.auth.RegisterResponse;
+import com.ga.gatekeeper.event.EmailMessage;
+import com.ga.gatekeeper.event.SendEmailEvent;
 import com.ga.gatekeeper.exception.DuplicateEmailException;
 import com.ga.gatekeeper.exception.EmailNotVerifiedException;
+import com.ga.gatekeeper.model.TokenType;
 import com.ga.gatekeeper.model.User;
+import com.ga.gatekeeper.model.UserToken;
 import com.ga.gatekeeper.repository.UserRepository;
 import com.ga.gatekeeper.security.GatekeeperUserDetails;
 import com.ga.gatekeeper.security.JwtUtils;
@@ -19,6 +23,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -29,6 +34,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -60,6 +66,15 @@ class AuthServiceTest {
     @Mock
     private JwtUtils jwtUtils;
 
+    @Mock
+    private UserTokenService userTokenService;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
+    @Mock
+    private EmailService emailService;
+
     private AuthService authService;
 
     @BeforeEach
@@ -69,7 +84,10 @@ class AuthServiceTest {
                 passwordEncoder,
                 authMapper,
                 authenticationManager,
-                jwtUtils
+                jwtUtils,
+                userTokenService,
+                eventPublisher,
+                emailService
         );
     }
 
@@ -86,6 +104,14 @@ class AuthServiceTest {
         mappedUser.setActive(true);
         mappedUser.setEmailVerified(false);
 
+        UserToken persistedToken = new UserToken();
+        EmailMessage emailMessage = new EmailMessage(
+                "user@example.com",
+                "Verify your Gatekeeper account",
+                "mail/email-verification",
+                Map.of("name", "Test User", "verificationLink", "http://localhost:8085/api/auth/verify-email?token=raw-token")
+        );
+
         when(userRepository.existsByEmail("user@example.com")).thenReturn(false);
         when(passwordEncoder.encode("password123")).thenReturn("hashed-password");
         when(authMapper.toUser(request, "hashed-password")).thenReturn(mappedUser);
@@ -98,6 +124,14 @@ class AuthServiceTest {
             user.setId(userId);
             return user;
         });
+        when(userTokenService.issueToken(any(User.class), eq(TokenType.EMAIL_VERIFICATION)))
+                .thenReturn(new UserTokenService.IssuedToken("raw-token", persistedToken));
+        when(emailService.forTokenEmail(
+                "user@example.com",
+                "Test User",
+                TokenType.EMAIL_VERIFICATION,
+                "raw-token"
+        )).thenReturn(emailMessage);
 
         RegisterResponse response = authService.register(request);
 
