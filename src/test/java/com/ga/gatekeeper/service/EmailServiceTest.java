@@ -32,6 +32,7 @@ class EmailServiceTest {
 
     private static final String FROM_ADDRESS = "no-reply@gatekeeper.local";
     private static final String BASE_URL = "http://localhost:8085";
+    private static final String FRONTEND_BASE_URL = "http://localhost:3000";
 
     @Mock
     private JavaMailSender mailSender;
@@ -47,6 +48,7 @@ class EmailServiceTest {
         mailProperties = new MailProperties();
         mailProperties.setFrom(FROM_ADDRESS);
         mailProperties.setBaseUrl(BASE_URL);
+        mailProperties.setFrontendBaseUrl(FRONTEND_BASE_URL);
         emailService = new EmailService(mailSender, templateEngine, mailProperties);
     }
 
@@ -147,7 +149,7 @@ class EmailServiceTest {
         assertThat(message.templateName()).isEqualTo("mail/password-reset");
         assertThat(message.variables())
                 .containsEntry("name", "Alex")
-                .containsEntry("resetLink", BASE_URL + "/api/auth/reset-password?token=reset-token-456");
+                .containsEntry("resetLink", FRONTEND_BASE_URL + "/reset-password?token=reset-token-456");
     }
 
     private static String htmlBodyOf(MimeMessage message) throws Exception {
