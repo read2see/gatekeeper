@@ -19,6 +19,7 @@ public class GlobalExceptionHandler {
 
     private static final String INVALID_EMAIL_OR_PASSWORD_MESSAGE = "Email or password are invalid";
     private static final String EMAIL_NOT_VERIFIED_MESSAGE = "Email must be verified before login";
+    private static final String INVALID_TOKEN_MESSAGE = "Invalid or expired token";
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(
@@ -94,5 +95,23 @@ public class GlobalExceptionHandler {
                 fieldErrors
         );
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
+    }
+
+    @ExceptionHandler({
+            InvalidTokenException.class,
+            ExpiredTokenException.class,
+            AlreadyUsedTokenException.class
+    })
+    public ResponseEntity<ErrorResponse> handleInvalidToken(
+            Exception ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                INVALID_TOKEN_MESSAGE,
+                request.getRequestURI()
+        );
+        return ResponseEntity.badRequest().body(body);
     }
 }
