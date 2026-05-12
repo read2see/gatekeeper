@@ -1,8 +1,10 @@
 package com.ga.gatekeeper.service;
 
 import com.ga.gatekeeper.dto.mapper.AuthMapper;
+import com.ga.gatekeeper.dto.request.auth.ChangePasswordRequest;
 import com.ga.gatekeeper.dto.request.auth.LoginRequest;
 import com.ga.gatekeeper.dto.request.auth.RegisterRequest;
+import com.ga.gatekeeper.dto.response.auth.ChangePasswordResponse;
 import com.ga.gatekeeper.dto.response.auth.LoginResponse;
 import com.ga.gatekeeper.dto.response.auth.MeResponse;
 import com.ga.gatekeeper.dto.response.auth.RegisterResponse;
@@ -10,6 +12,8 @@ import com.ga.gatekeeper.event.EmailMessage;
 import com.ga.gatekeeper.event.SendEmailEvent;
 import com.ga.gatekeeper.exception.DuplicateEmailException;
 import com.ga.gatekeeper.exception.EmailNotVerifiedException;
+import com.ga.gatekeeper.exception.IncorrectPasswordException;
+import com.ga.gatekeeper.exception.SamePasswordException;
 import com.ga.gatekeeper.model.TokenType;
 import com.ga.gatekeeper.model.User;
 import com.ga.gatekeeper.repository.UserRepository;
@@ -112,6 +116,32 @@ public class AuthService {
 
     public ResponseCookie logout() {
         return jwtUtils.clearAuthCookie();
+    }
+
+    @Transactional
+    public ChangePasswordResponse changePassword(ChangePasswordRequest request) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Not authenticated");
+        }
+
+        String email = resolveAuthenticatedEmail(authentication);
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
+            throw new IncorrectPasswordException();
+        }
+
+        if (request.currentPassword().equals(request.newPassword())) {
+            throw new SamePasswordException();
+        }
+
+        user.setPassword(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
+        userTokenService.invalidateActiveTokens(user, TokenType.PASSWORD_RESET);
+
+        return new ChangePasswordResponse("Your password has been changed.");
     }
 
     @Transactional

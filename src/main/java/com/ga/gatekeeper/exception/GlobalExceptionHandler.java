@@ -20,6 +20,8 @@ public class GlobalExceptionHandler {
     private static final String INVALID_EMAIL_OR_PASSWORD_MESSAGE = "Email or password are invalid";
     private static final String EMAIL_NOT_VERIFIED_MESSAGE = "Email must be verified before login";
     private static final String INVALID_TOKEN_MESSAGE = "Invalid or expired token";
+    private static final String INCORRECT_PASSWORD_MESSAGE = "Current password is incorrect";
+    private static final String SAME_PASSWORD_MESSAGE = "New password must be different from current password";
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(
@@ -95,6 +97,42 @@ public class GlobalExceptionHandler {
                 fieldErrors
         );
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
+    }
+
+    @ExceptionHandler(IncorrectPasswordException.class)
+    public ResponseEntity<ErrorResponse> handleIncorrectPassword(
+            IncorrectPasswordException ex,
+            HttpServletRequest request
+    ) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        fieldErrors.put("current_password", INCORRECT_PASSWORD_MESSAGE);
+
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                INCORRECT_PASSWORD_MESSAGE,
+                request.getRequestURI(),
+                fieldErrors
+        );
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    @ExceptionHandler(SamePasswordException.class)
+    public ResponseEntity<ErrorResponse> handleSamePassword(
+            SamePasswordException ex,
+            HttpServletRequest request
+    ) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        fieldErrors.put("new_password", SAME_PASSWORD_MESSAGE);
+
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                SAME_PASSWORD_MESSAGE,
+                request.getRequestURI(),
+                fieldErrors
+        );
+        return ResponseEntity.badRequest().body(body);
     }
 
     @ExceptionHandler({
