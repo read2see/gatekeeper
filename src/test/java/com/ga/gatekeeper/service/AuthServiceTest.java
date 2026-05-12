@@ -1,8 +1,10 @@
 package com.ga.gatekeeper.service;
 
 import com.ga.gatekeeper.dto.mapper.AuthMapper;
+import com.ga.gatekeeper.dto.request.auth.ChangePasswordRequest;
 import com.ga.gatekeeper.dto.request.auth.LoginRequest;
 import com.ga.gatekeeper.dto.request.auth.RegisterRequest;
+import com.ga.gatekeeper.dto.response.auth.ChangePasswordResponse;
 import com.ga.gatekeeper.dto.response.auth.LoginResponse;
 import com.ga.gatekeeper.dto.response.auth.MeResponse;
 import com.ga.gatekeeper.dto.response.auth.RegisterResponse;
@@ -10,6 +12,8 @@ import com.ga.gatekeeper.event.EmailMessage;
 import com.ga.gatekeeper.event.SendEmailEvent;
 import com.ga.gatekeeper.exception.DuplicateEmailException;
 import com.ga.gatekeeper.exception.EmailNotVerifiedException;
+import com.ga.gatekeeper.exception.IncorrectPasswordException;
+import com.ga.gatekeeper.exception.SamePasswordException;
 import com.ga.gatekeeper.model.TokenType;
 import com.ga.gatekeeper.model.User;
 import com.ga.gatekeeper.model.UserToken;
@@ -340,6 +344,118 @@ class AuthServiceTest {
         } finally {
             SecurityContextHolder.clearContext();
         }
+    }
+
+    @Test
+    @DisplayName("Should change password with correct current password")
+    void shouldChangePasswordWithCorrectCurrentPassword() {
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setEmail("user@example.com");
+        user.setPassword("hashed-old-password");
+
+        GatekeeperUserDetails userDetails = new GatekeeperUserDetails(user, List.of());
+        Authentication authentication = new UsernamePasswordAuthenticationToken(
+                userDetails,
+                null,
+                userDetails.getAuthorities()
+        );
+        SecurityContextHolder.getContext().setAuthentication(authentication);
+
+        ChangePasswordRequest request = new ChangePasswordRequest("old-password123", "new-password456");
+
+        when(userRepository.findByEmail("user@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("old-password123", "hashed-old-password")).thenReturn(true);
+        when(passwordEncoder.encode("new-password456")).thenReturn("hashed-new-password");
+        when(userRepository.save(user)).thenReturn(user);
+
+        try {
+            ChangePasswordResponse response = authService.changePassword(request);
+
+            assertThat(response.message()).isEqualTo("Your password has been changed.");
+            assertThat(user.getPassword()).isEqualTo("hashed-new-password");
+            verify(userRepository).save(user);
+            verify(userTokenService).invalidateActiveTokens(user, TokenType.PASSWORD_RESET);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    @DisplayName("Should reject change password with wrong current password")
+    void shouldRejectChangePasswordWithWrongCurrentPassword() {
+        User user = new User();
+        user.setEmail("user@example.com");
+        user.setPassword("hashed-old-password");
+
+        GatekeeperUserDetails userDetails = new GatekeeperUserDetails(user, List.of());
+        Authentication authentication = new UsernamePasswordAuthenticationToken(
+                userDetails,
+                null,
+                userDetails.getAuthorities()
+        );
+        SecurityContextHolder.getContext().setAuthentication(authentication);
+
+        ChangePasswordRequest request = new ChangePasswordRequest("wrong-password", "new-password456");
+
+        when(userRepository.findByEmail("user@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrong-password", "hashed-old-password")).thenReturn(false);
+
+        try {
+            assertThatThrownBy(() -> authService.changePassword(request))
+                    .isInstanceOf(IncorrectPasswordException.class);
+
+            verify(userRepository, never()).save(any(User.class));
+            verify(userTokenService, never()).invalidateActiveTokens(any(User.class), any(TokenType.class));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    @DisplayName("Should reject change password when new password matches current password")
+    void shouldRejectChangePasswordWhenNewPasswordMatchesCurrent() {
+        User user = new User();
+        user.setEmail("user@example.com");
+        user.setPassword("hashed-old-password");
+
+        GatekeeperUserDetails userDetails = new GatekeeperUserDetails(user, List.of());
+        Authentication authentication = new UsernamePasswordAuthenticationToken(
+                userDetails,
+                null,
+                userDetails.getAuthorities()
+        );
+        SecurityContextHolder.getContext().setAuthentication(authentication);
+
+        ChangePasswordRequest request = new ChangePasswordRequest("same-password", "same-password");
+
+        when(userRepository.findByEmail("user@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("same-password", "hashed-old-password")).thenReturn(true);
+
+        try {
+            assertThatThrownBy(() -> authService.changePassword(request))
+                    .isInstanceOf(SamePasswordException.class);
+
+            verify(passwordEncoder, never()).encode(any());
+            verify(userRepository, never()).save(any(User.class));
+            verify(userTokenService, never()).invalidateActiveTokens(any(User.class), any(TokenType.class));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    @DisplayName("Should reject change password when not authenticated")
+    void shouldRejectChangePasswordWhenNotAuthenticated() {
+        SecurityContextHolder.clearContext();
+
+        ChangePasswordRequest request = new ChangePasswordRequest("old-password123", "new-password456");
+
+        assertThatThrownBy(() -> authService.changePassword(request))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
     @Test

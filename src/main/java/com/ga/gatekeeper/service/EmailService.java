@@ -57,6 +57,7 @@ public class EmailService {
                     name,
                     "mail/email-verification",
                     "Verify your Gatekeeper account",
+                    mailProperties.getBaseUrl(),
                     "/api/auth/verify-email?token=" + rawToken,
                     "verificationLink"
             );
@@ -65,7 +66,8 @@ public class EmailService {
                     name,
                     "mail/password-reset",
                     "Reset your Gatekeeper password",
-                    "/api/auth/reset-password?token=" + rawToken,
+                    mailProperties.getFrontendBaseUrl(),
+                    "/reset-password?token=" + rawToken,
                     "resetLink"
             );
         };
@@ -76,10 +78,11 @@ public class EmailService {
             String name,
             String templateName,
             String subject,
+            String baseUrl,
             String path,
             String linkVariableName
     ) {
-        String link = mailProperties.getBaseUrl() + path;
+        String link = baseUrl + path;
         Map<String, Object> variables = Map.of(
                 "name", name,
                 linkVariableName, link

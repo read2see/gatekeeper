@@ -1,14 +1,20 @@
 package com.ga.gatekeeper.controller;
 
+import com.ga.gatekeeper.dto.request.auth.ChangePasswordRequest;
+import com.ga.gatekeeper.dto.request.auth.ForgotPasswordRequest;
 import com.ga.gatekeeper.dto.request.auth.LoginRequest;
 import com.ga.gatekeeper.dto.request.auth.RegisterRequest;
 import com.ga.gatekeeper.dto.request.auth.ResendVerificationRequest;
+import com.ga.gatekeeper.dto.request.auth.ResetPasswordRequest;
+import com.ga.gatekeeper.dto.response.auth.ChangePasswordResponse;
 import com.ga.gatekeeper.dto.response.auth.LoginResponse;
 import com.ga.gatekeeper.dto.response.auth.MeResponse;
 import com.ga.gatekeeper.dto.response.auth.RegisterResponse;
+import com.ga.gatekeeper.dto.response.auth.ResetPasswordResponse;
 import com.ga.gatekeeper.dto.response.auth.VerifyEmailResponse;
 import com.ga.gatekeeper.service.AuthService;
 import com.ga.gatekeeper.service.EmailVerificationService;
+import com.ga.gatekeeper.service.PasswordResetService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -27,10 +33,16 @@ public class AuthController {
 
     private final AuthService authService;
     private final EmailVerificationService emailVerificationService;
+    private final PasswordResetService passwordResetService;
 
-    public AuthController(AuthService authService, EmailVerificationService emailVerificationService) {
+    public AuthController(
+            AuthService authService,
+            EmailVerificationService emailVerificationService,
+            PasswordResetService passwordResetService
+    ) {
         this.authService = authService;
         this.emailVerificationService = emailVerificationService;
+        this.passwordResetService = passwordResetService;
     }
 
     @PostMapping("/register")
@@ -69,5 +81,21 @@ public class AuthController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public void resendVerification(@Valid @RequestBody ResendVerificationRequest request) {
         emailVerificationService.resendVerification(request.email());
+    }
+
+    @PostMapping("/forgot-password")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public void forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        passwordResetService.requestReset(request.email());
+    }
+
+    @PostMapping("/reset-password")
+    public ResetPasswordResponse resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        return passwordResetService.resetPassword(request.token(), request.password());
+    }
+
+    @PostMapping("/change-password")
+    public ChangePasswordResponse changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+        return authService.changePassword(request);
     }
 }
