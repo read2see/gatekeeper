@@ -51,4 +51,7 @@ public class User {
 
     @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
     private Set<UserPlatformRole> userPlatformRoles = new HashSet<>();
+
+    @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
+    private Set<Membership> memberships = new HashSet<>();
 }
