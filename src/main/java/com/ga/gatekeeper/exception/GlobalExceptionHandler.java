@@ -25,6 +25,8 @@ public class GlobalExceptionHandler {
     private static final String ORGANIZATION_NOT_FOUND_MESSAGE = "Organization not found";
     private static final String MEMBERSHIP_NOT_FOUND_MESSAGE = "Membership not found";
     private static final String ORGANIZATION_ACCESS_DENIED_MESSAGE = "You do not have access to this organization";
+    private static final String API_SERVICE_NOT_FOUND_MESSAGE = "API service not found";
+    private static final String ROUTE_RULE_NOT_FOUND_MESSAGE = "Route rule not found";
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(
@@ -212,6 +214,98 @@ public class GlobalExceptionHandler {
                 ex.getMessage(),
                 request.getRequestURI(),
                 fieldErrors
+        );
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    @ExceptionHandler(ApiServiceNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleApiServiceNotFound(
+            ApiServiceNotFoundException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.NOT_FOUND.value(),
+                HttpStatus.NOT_FOUND.getReasonPhrase(),
+                API_SERVICE_NOT_FOUND_MESSAGE,
+                request.getRequestURI()
+        );
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+    }
+
+    @ExceptionHandler(RouteRuleNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleRouteRuleNotFound(
+            RouteRuleNotFoundException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.NOT_FOUND.value(),
+                HttpStatus.NOT_FOUND.getReasonPhrase(),
+                ROUTE_RULE_NOT_FOUND_MESSAGE,
+                request.getRequestURI()
+        );
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+    }
+
+    @ExceptionHandler(DuplicateApiServiceSlugException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateApiServiceSlug(
+            DuplicateApiServiceSlugException ex,
+            HttpServletRequest request
+    ) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        fieldErrors.put("slug", ex.getMessage());
+
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI(),
+                fieldErrors
+        );
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    @ExceptionHandler(DuplicateRouteRuleException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateRouteRule(
+            DuplicateRouteRuleException ex,
+            HttpServletRequest request
+    ) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        fieldErrors.put("route_rule", ex.getMessage());
+
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI(),
+                fieldErrors
+        );
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    @ExceptionHandler(InvalidServiceStatusTransitionException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidServiceStatusTransition(
+            InvalidServiceStatusTransitionException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI()
+        );
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    @ExceptionHandler(InvalidRouteRuleException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidRouteRule(
+            InvalidRouteRuleException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI()
         );
         return ResponseEntity.badRequest().body(body);
     }
