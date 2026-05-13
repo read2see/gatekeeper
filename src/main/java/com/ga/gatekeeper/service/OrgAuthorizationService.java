@@ -21,6 +21,7 @@ import java.util.UUID;
 public class OrgAuthorizationService {
 
     private static final String ORG_OWNER_ROLE = "ORG_OWNER";
+    private static final String ORG_DEVELOPER_ROLE = "ORG_DEVELOPER";
 
     private final UserRepository userRepository;
     private final OrganizationRepository organizationRepository;
@@ -70,8 +71,20 @@ public class OrgAuthorizationService {
         return membership;
     }
 
+    public Membership requireOrgDeveloperOrOwner(UUID orgId) {
+        Membership membership = requireActiveMember(orgId);
+        if (!isDeveloperOrOwnerRole(membership.getRole().getCode())) {
+            throw new OrganizationAccessDeniedException();
+        }
+        return membership;
+    }
+
     public boolean isOwnerRole(String roleCode) {
         return ORG_OWNER_ROLE.equals(roleCode);
+    }
+
+    public boolean isDeveloperOrOwnerRole(String roleCode) {
+        return isOwnerRole(roleCode) || ORG_DEVELOPER_ROLE.equals(roleCode);
     }
 
     private static String resolveAuthenticatedEmail(Authentication authentication) {
