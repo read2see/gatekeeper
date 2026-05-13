@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @Profile("dev")
-@Order(2)
+@Order(3)
 public class AdminUserSeeder implements CommandLineRunner {
 
     private final UserRepository userRepository;
