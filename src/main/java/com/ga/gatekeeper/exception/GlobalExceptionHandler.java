@@ -22,6 +22,9 @@ public class GlobalExceptionHandler {
     private static final String INVALID_TOKEN_MESSAGE = "Invalid or expired token";
     private static final String INCORRECT_PASSWORD_MESSAGE = "Current password is incorrect";
     private static final String SAME_PASSWORD_MESSAGE = "New password must be different from current password";
+    private static final String ORGANIZATION_NOT_FOUND_MESSAGE = "Organization not found";
+    private static final String MEMBERSHIP_NOT_FOUND_MESSAGE = "Membership not found";
+    private static final String ORGANIZATION_ACCESS_DENIED_MESSAGE = "You do not have access to this organization";
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(
@@ -149,6 +152,66 @@ public class GlobalExceptionHandler {
                 HttpStatus.BAD_REQUEST.getReasonPhrase(),
                 INVALID_TOKEN_MESSAGE,
                 request.getRequestURI()
+        );
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    @ExceptionHandler(OrganizationNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleOrganizationNotFound(
+            OrganizationNotFoundException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.NOT_FOUND.value(),
+                HttpStatus.NOT_FOUND.getReasonPhrase(),
+                ORGANIZATION_NOT_FOUND_MESSAGE,
+                request.getRequestURI()
+        );
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+    }
+
+    @ExceptionHandler(MembershipNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleMembershipNotFound(
+            MembershipNotFoundException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.NOT_FOUND.value(),
+                HttpStatus.NOT_FOUND.getReasonPhrase(),
+                MEMBERSHIP_NOT_FOUND_MESSAGE,
+                request.getRequestURI()
+        );
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+    }
+
+    @ExceptionHandler(OrganizationAccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleOrganizationAccessDenied(
+            OrganizationAccessDeniedException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.FORBIDDEN.value(),
+                HttpStatus.FORBIDDEN.getReasonPhrase(),
+                ORGANIZATION_ACCESS_DENIED_MESSAGE,
+                request.getRequestURI()
+        );
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
+    }
+
+    @ExceptionHandler(DuplicateOrganizationSlugException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateOrganizationSlug(
+            DuplicateOrganizationSlugException ex,
+            HttpServletRequest request
+    ) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        fieldErrors.put("slug", ex.getMessage());
+
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI(),
+                fieldErrors
         );
         return ResponseEntity.badRequest().body(body);
     }
