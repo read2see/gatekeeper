@@ -81,7 +81,7 @@ erDiagram
         uuid id PK
         uuid user_id FK
         uuid organization_id FK
-        string role_id FK
+        uuid role_id FK
         string status
         datetime joined_at
     }
