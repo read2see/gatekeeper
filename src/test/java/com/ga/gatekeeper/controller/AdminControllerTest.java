@@ -1,9 +1,11 @@
 package com.ga.gatekeeper.controller;
 
+import com.ga.gatekeeper.model.Organization;
 import com.ga.gatekeeper.model.Role;
 import com.ga.gatekeeper.model.ScopeType;
 import com.ga.gatekeeper.model.User;
 import com.ga.gatekeeper.model.UserPlatformRole;
+import com.ga.gatekeeper.repository.OrganizationRepository;
 import com.ga.gatekeeper.repository.RoleRepository;
 import com.ga.gatekeeper.repository.UserPlatformRoleRepository;
 import com.ga.gatekeeper.repository.UserRepository;
@@ -20,6 +22,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.notNullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
@@ -43,6 +47,9 @@ class AdminControllerTest {
     @Autowired
     private UserPlatformRoleRepository userPlatformRoleRepository;
 
+    @Autowired
+    private OrganizationRepository organizationRepository;
+
     @Test
     @DisplayName("Should return 403 when authenticated user has no platform roles")
     void shouldRejectAuthenticatedUserWithoutPlatformRoles() throws Exception {
@@ -60,6 +67,64 @@ class AdminControllerTest {
         mockMvc.perform(get("/api/admin/health").cookie(authCookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ok"));
+    }
+
+    @Test
+    @DisplayName("Should return paginated organization list for platform admin")
+    void shouldListOrganizationsForPlatformAdmin() throws Exception {
+        Cookie authCookie = loginRegisteredUser("platform-admin-list@example.com", true);
+        createOrganization("Admin List Alpha", "admin-list-alpha");
+        createOrganization("Admin List Beta", "admin-list-beta");
+
+        mockMvc.perform(get("/api/admin/organizations")
+                        .param("name", "Admin List")
+                        .cookie(authCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.timestamp").exists())
+                .andExpect(jsonPath("$.data.items", hasSize(2)))
+                .andExpect(jsonPath("$.data.meta.total").value(2))
+                .andExpect(jsonPath("$.data.meta.current_page").value(1))
+                .andExpect(jsonPath("$.data.items[0].slug").value(notNullValue()));
+    }
+
+    @Test
+    @DisplayName("Should return 403 when non-admin tries to list organizations")
+    void shouldRejectNonAdminFromListingOrganizations() throws Exception {
+        Cookie authCookie = loginRegisteredUser("regular-user-list@example.com", false);
+
+        mockMvc.perform(get("/api/admin/organizations").cookie(authCookie))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Should filter organizations by name on admin list")
+    void shouldFilterOrganizationsByNameOnAdminList() throws Exception {
+        Cookie authCookie = loginRegisteredUser("platform-admin-filter@example.com", true);
+        createOrganization("Unique Filter Org", "unique-filter-org");
+        createOrganization("Other Org", "other-org-filter");
+
+        mockMvc.perform(get("/api/admin/organizations")
+                        .param("name", "Unique Filter")
+                        .cookie(authCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items", hasSize(1)))
+                .andExpect(jsonPath("$.data.items[0].name").value("Unique Filter Org"));
+    }
+
+    @Test
+    @DisplayName("Should search organizations on admin list")
+    void shouldSearchOrganizationsOnAdminList() throws Exception {
+        Cookie authCookie = loginRegisteredUser("platform-admin-search@example.com", true);
+        createOrganization("Searchable Corp", "searchable-corp");
+        createOrganization("Unrelated Inc", "unrelated-inc");
+
+        mockMvc.perform(get("/api/admin/organizations")
+                        .param("search", "searchable")
+                        .cookie(authCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items", hasSize(1)))
+                .andExpect(jsonPath("$.data.items[0].slug").value("searchable-corp"));
     }
 
     private Cookie loginRegisteredUser(String email, boolean assignPlatformAdmin) throws Exception {
@@ -95,6 +160,13 @@ class AdminControllerTest {
                 .andReturn();
 
         return loginResult.getResponse().getCookie(JwtUtils.ACCESS_TOKEN_COOKIE_NAME);
+    }
+
+    private Organization createOrganization(String name, String slug) {
+        Organization organization = new Organization();
+        organization.setName(name);
+        organization.setSlug(slug);
+        return organizationRepository.save(organization);
     }
 
     private void assignPlatformAdminRole(User user) {
