@@ -13,9 +13,13 @@ import java.util.List;
 @Mapper(componentModel = "spring")
 public interface ApiKeyMapper {
 
+    @Mapping(target = "consumerId", source = "apiConsumer.id")
+    @Mapping(target = "consumerName", source = "apiConsumer.name")
     @Mapping(target = "scopes", expression = "java(parseScopes(apiKey.getScopes()))")
     ApiKeyResponse toApiKeyResponse(ApiKey apiKey);
 
+    @Mapping(target = "consumerId", source = "apiKey.apiConsumer.id")
+    @Mapping(target = "consumerName", source = "apiKey.apiConsumer.name")
     @Mapping(target = "scopes", expression = "java(parseScopes(apiKey.getScopes()))")
     @Mapping(target = "key", source = "rawKey")
     CreateApiKeyResponse toCreateApiKeyResponse(ApiKey apiKey, String rawKey);

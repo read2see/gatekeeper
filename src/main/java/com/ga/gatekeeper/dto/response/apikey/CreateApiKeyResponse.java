@@ -8,6 +8,8 @@ import java.util.UUID;
 
 public record CreateApiKeyResponse(
         UUID id,
+        UUID consumerId,
+        String consumerName,
         String name,
         String keyPrefix,
         List<String> scopes,

@@ -2,6 +2,7 @@ package com.ga.gatekeeper.repository;
 
 import com.ga.gatekeeper.model.ApiKey;
 import com.ga.gatekeeper.model.ApiKeyStatus;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
@@ -13,5 +14,6 @@ public interface ApiKeyRepository extends JpaRepository<ApiKey, UUID>, JpaSpecif
 
     Optional<ApiKey> findByIdAndApiServiceId(UUID id, UUID apiServiceId);
 
+    @EntityGraph(attributePaths = "apiConsumer")
     List<ApiKey> findByKeyPrefixAndStatus(String keyPrefix, ApiKeyStatus status);
 }

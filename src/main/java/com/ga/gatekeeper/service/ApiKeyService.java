@@ -4,15 +4,19 @@ import com.ga.gatekeeper.dto.mapper.ApiKeyMapper;
 import com.ga.gatekeeper.dto.mapper.PageMetaFactory;
 import com.ga.gatekeeper.dto.response.ListResponse;
 import com.ga.gatekeeper.dto.response.apikey.ApiKeyResponse;
+import com.ga.gatekeeper.exception.ApiConsumerNotFoundException;
 import com.ga.gatekeeper.exception.ApiKeyNotFoundException;
 import com.ga.gatekeeper.exception.ApiServiceNotFoundException;
 import com.ga.gatekeeper.exception.InvalidApiKeyException;
 import com.ga.gatekeeper.exception.InvalidApiKeyStatusTransitionException;
+import com.ga.gatekeeper.model.ApiConsumer;
+import com.ga.gatekeeper.model.ApiConsumerStatus;
 import com.ga.gatekeeper.model.ApiKey;
 import com.ga.gatekeeper.model.ApiKeyStatus;
 import com.ga.gatekeeper.model.ApiService;
 import com.ga.gatekeeper.model.ApiServiceStatus;
 import com.ga.gatekeeper.model.User;
+import com.ga.gatekeeper.repository.ApiConsumerRepository;
 import com.ga.gatekeeper.repository.ApiKeyRepository;
 import com.ga.gatekeeper.repository.ApiServiceRepository;
 import com.ga.gatekeeper.specification.ApiKeySpecification;
@@ -38,6 +42,7 @@ public class ApiKeyService {
 
     private final OrgAuthorizationService orgAuthorizationService;
     private final ApiServiceRepository apiServiceRepository;
+    private final ApiConsumerRepository apiConsumerRepository;
     private final ApiKeyRepository apiKeyRepository;
     private final ApiKeyMapper apiKeyMapper;
     private final PasswordEncoder passwordEncoder;
@@ -45,12 +50,14 @@ public class ApiKeyService {
     public ApiKeyService(
             OrgAuthorizationService orgAuthorizationService,
             ApiServiceRepository apiServiceRepository,
+            ApiConsumerRepository apiConsumerRepository,
             ApiKeyRepository apiKeyRepository,
             ApiKeyMapper apiKeyMapper,
             PasswordEncoder passwordEncoder
     ) {
         this.orgAuthorizationService = orgAuthorizationService;
         this.apiServiceRepository = apiServiceRepository;
+        this.apiConsumerRepository = apiConsumerRepository;
         this.apiKeyRepository = apiKeyRepository;
         this.apiKeyMapper = apiKeyMapper;
         this.passwordEncoder = passwordEncoder;
@@ -62,6 +69,7 @@ public class ApiKeyService {
     public IssuedApiKey create(
             UUID organizationId,
             UUID serviceId,
+            UUID consumerId,
             String name,
             List<String> scopes,
             LocalDateTime expiresAt
@@ -69,6 +77,7 @@ public class ApiKeyService {
         orgAuthorizationService.requireOrgDeveloperOrOwner(organizationId);
         User createdBy = orgAuthorizationService.requireCurrentUser();
         ApiService apiService = requireMutableService(organizationId, serviceId);
+        ApiConsumer apiConsumer = requireActiveConsumer(organizationId, consumerId);
 
         String normalizedScopes = normalizeScopes(scopes);
         String rawKey = KEY_PREFIX + TokenGenerator.generateToken();
@@ -78,6 +87,7 @@ public class ApiKeyService {
         apiKey.setOrganization(apiService.getOrganization());
         apiKey.setApiService(apiService);
         apiKey.setCreatedByUser(createdBy);
+        apiKey.setApiConsumer(apiConsumer);
         apiKey.setName(name.trim());
         apiKey.setKeyPrefix(lookupPrefix);
         apiKey.setKeyHash(passwordEncoder.encode(rawKey));
@@ -94,6 +104,7 @@ public class ApiKeyService {
             UUID serviceId,
             Pageable pageable,
             UUID id,
+            UUID consumerId,
             String name,
             ApiKeyStatus status,
             String search
@@ -102,6 +113,7 @@ public class ApiKeyService {
         requireVisibleService(organizationId, serviceId);
 
         Specification<ApiKey> spec = ApiKeySpecification.forApiService(serviceId)
+                .and(ApiKeySpecification.withConsumerId(consumerId))
                 .and(ApiKeySpecification.withSearchCriteria(id, name, status))
                 .and(ApiKeySpecification.withGeneralSearch(search));
 
@@ -179,6 +191,9 @@ public class ApiKeyService {
             if (candidate.getExpiresAt() != null && !candidate.getExpiresAt().isAfter(now)) {
                 return Optional.empty();
             }
+            if (candidate.getApiConsumer().getStatus() != ApiConsumerStatus.ACTIVE) {
+                return Optional.empty();
+            }
             return Optional.of(candidate);
         }
 
@@ -203,6 +218,21 @@ public class ApiKeyService {
     private ApiKey requireVisibleApiKey(UUID serviceId, UUID keyId) {
         return apiKeyRepository.findByIdAndApiServiceId(keyId, serviceId)
                 .orElseThrow(ApiKeyNotFoundException::new);
+    }
+
+    private ApiConsumer requireActiveConsumer(UUID organizationId, UUID consumerId) {
+        ApiConsumer apiConsumer = apiConsumerRepository.findByIdAndOrganizationId(consumerId, organizationId)
+                .orElseThrow(ApiConsumerNotFoundException::new);
+
+        if (apiConsumer.getStatus() == ApiConsumerStatus.ARCHIVED) {
+            throw new ApiConsumerNotFoundException();
+        }
+
+        if (apiConsumer.getStatus() != ApiConsumerStatus.ACTIVE) {
+            throw new InvalidApiKeyException("API consumer is not active");
+        }
+
+        return apiConsumer;
     }
 
     private static String normalizeScopes(List<String> scopes) {
