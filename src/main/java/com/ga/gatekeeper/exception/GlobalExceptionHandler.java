@@ -27,6 +27,7 @@ public class GlobalExceptionHandler {
     private static final String ORGANIZATION_ACCESS_DENIED_MESSAGE = "You do not have access to this organization";
     private static final String API_SERVICE_NOT_FOUND_MESSAGE = "API service not found";
     private static final String ROUTE_RULE_NOT_FOUND_MESSAGE = "Route rule not found";
+    private static final String API_KEY_NOT_FOUND_MESSAGE = "API key not found";
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(
@@ -299,6 +300,48 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidRouteRuleException.class)
     public ResponseEntity<ErrorResponse> handleInvalidRouteRule(
             InvalidRouteRuleException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI()
+        );
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    @ExceptionHandler(ApiKeyNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleApiKeyNotFound(
+            ApiKeyNotFoundException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.NOT_FOUND.value(),
+                HttpStatus.NOT_FOUND.getReasonPhrase(),
+                API_KEY_NOT_FOUND_MESSAGE,
+                request.getRequestURI()
+        );
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+    }
+
+    @ExceptionHandler(InvalidApiKeyException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidApiKey(
+            InvalidApiKeyException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI()
+        );
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    @ExceptionHandler(InvalidApiKeyStatusTransitionException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidApiKeyStatusTransition(
+            InvalidApiKeyStatusTransitionException ex,
             HttpServletRequest request
     ) {
         ErrorResponse body = ErrorResponse.of(
