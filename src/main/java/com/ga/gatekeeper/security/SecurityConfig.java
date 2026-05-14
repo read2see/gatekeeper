@@ -1,8 +1,10 @@
 package com.ga.gatekeeper.security;
 
+import com.ga.gatekeeper.config.GatewayProperties;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -23,11 +25,36 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(
+    @Order(1)
+    SecurityFilterChain gatewaySecurityFilterChain(
             HttpSecurity http,
+            GatewayProperties gatewayProperties,
+            ApiKeyAuthenticationFilter apiKeyAuthenticationFilter,
+            GatewayAuthenticationEntryPoint gatewayAuthenticationEntryPoint
+    ) throws Exception {
+        return http
+                .securityMatcher(request -> gatewayProperties.matchesRequestPath(
+                        request.getServletPath(), request.getRequestURI()))
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(session ->
+                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .exceptionHandling(exception -> exception
+                        .authenticationEntryPoint(gatewayAuthenticationEntryPoint))
+                .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
+                .addFilterBefore(apiKeyAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .build();
+    }
+
+    @Bean
+    @Order(2)
+    SecurityFilterChain adminSecurityFilterChain(
+            HttpSecurity http,
+            GatewayProperties gatewayProperties,
             JwtRequestFilter jwtRequestFilter
     ) throws Exception {
         return http
+                .securityMatcher(request -> !gatewayProperties.matchesRequestPath(
+                        request.getServletPath(), request.getRequestURI()))
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

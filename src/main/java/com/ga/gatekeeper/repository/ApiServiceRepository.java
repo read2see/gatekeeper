@@ -11,6 +11,8 @@ public interface ApiServiceRepository extends JpaRepository<ApiService, UUID>, J
 
     Optional<ApiService> findByIdAndOrganizationId(UUID id, UUID organizationId);
 
+    Optional<ApiService> findByOrganizationIdAndSlug(UUID organizationId, String slug);
+
     boolean existsByOrganizationIdAndSlug(UUID organizationId, String slug);
 
     boolean existsByOrganizationIdAndSlugAndIdNot(UUID organizationId, String slug, UUID id);

@@ -1,5 +1,6 @@
 package com.ga.gatekeeper.security;
 
+import com.ga.gatekeeper.config.GatewayProperties;
 import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,7 +39,7 @@ class JwtRequestFilterTest {
 
     @BeforeEach
     void setUp() {
-        filter = new JwtRequestFilter(jwtUtils);
+        filter = new JwtRequestFilter(jwtUtils, new GatewayProperties());
     }
 
     @AfterEach

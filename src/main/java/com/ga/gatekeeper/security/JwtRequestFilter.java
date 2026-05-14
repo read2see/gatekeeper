@@ -1,5 +1,6 @@
 package com.ga.gatekeeper.security;
 
+import com.ga.gatekeeper.config.GatewayProperties;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -28,9 +29,16 @@ import java.util.Optional;
 public class JwtRequestFilter extends OncePerRequestFilter {
 
     private final JwtUtils jwtUtils;
+    private final GatewayProperties gatewayProperties;
 
-    public JwtRequestFilter(JwtUtils jwtUtils) {
+    public JwtRequestFilter(JwtUtils jwtUtils, GatewayProperties gatewayProperties) {
         this.jwtUtils = jwtUtils;
+        this.gatewayProperties = gatewayProperties;
+    }
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return gatewayProperties.matchesRequestPath(request.getServletPath(), request.getRequestURI());
     }
 
     @Override
