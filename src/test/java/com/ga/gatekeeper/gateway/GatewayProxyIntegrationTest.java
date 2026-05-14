@@ -28,6 +28,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
@@ -59,6 +60,7 @@ class GatewayProxyIntegrationTest {
     private Cookie ownerCookie;
     private UUID organizationId;
     private UUID serviceId;
+    private UUID consumerId;
     private String apiKey;
 
     @BeforeEach
@@ -66,6 +68,7 @@ class GatewayProxyIntegrationTest {
         wireMock.resetAll();
         ownerCookie = loginUser("gateway-proxy-owner@example.com");
         organizationId = createOrganization(ownerCookie, "Gateway Proxy Org", ORG_SLUG);
+        consumerId = createApiConsumer(ownerCookie, organizationId, "Gateway Consumer", "INTERNAL");
         serviceId = createApiService(
                 ownerCookie,
                 organizationId,
@@ -133,6 +136,27 @@ class GatewayProxyIntegrationTest {
                         .header("X-Api-Key", apiKey))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("route_not_found"));
+    }
+
+    @Test
+    @DisplayName("Should reject gateway requests when API consumer is suspended")
+    void shouldRejectSuspendedConsumer() throws Exception {
+        mockMvc.perform(patch("/api/organizations/{organizationId}/consumers/{consumerId}/status",
+                        organizationId, consumerId)
+                        .cookie(ownerCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "status": "SUSPENDED"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SUSPENDED"));
+
+        mockMvc.perform(get("/gateway/{orgSlug}/{serviceSlug}/v1/transactions/123", ORG_SLUG, SERVICE_SLUG)
+                        .header("X-Api-Key", apiKey))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("invalid_api_key"));
     }
 
     @Test
@@ -223,6 +247,22 @@ class GatewayProxyIntegrationTest {
         return extractIdFromResponse(result.getResponse().getContentAsString());
     }
 
+    private UUID createApiConsumer(Cookie authCookie, UUID organizationId, String name, String type) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/organizations/{organizationId}/consumers", organizationId)
+                        .cookie(authCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "%s",
+                                  "type": "%s"
+                                }
+                                """.formatted(name, type)))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        return extractIdFromResponse(result.getResponse().getContentAsString());
+    }
+
     private void createRouteRule(
             Cookie authCookie,
             UUID organizationId,
@@ -262,10 +302,11 @@ class GatewayProxyIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                                  "consumer_id": "%s",
                                   "name": "%s",
                                   "scopes": ["%s"]
                                 }
-                                """.formatted(name, scope)))
+                                """.formatted(consumerId, name, scope)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.key").value(notNullValue()))
                 .andReturn();
