@@ -2,16 +2,20 @@ package com.ga.gatekeeper.gateway;
 
 import com.ga.gatekeeper.config.GatewayProperties;
 import com.ga.gatekeeper.gateway.exception.AccessDeniedGatewayException;
+import com.ga.gatekeeper.gateway.exception.ConsumerInactiveGatewayException;
 import com.ga.gatekeeper.gateway.exception.InsufficientScopeGatewayException;
 import com.ga.gatekeeper.gateway.exception.RouteNotFoundGatewayException;
 import com.ga.gatekeeper.gateway.exception.ServiceNotFoundGatewayException;
 import com.ga.gatekeeper.gateway.exception.ServiceUnavailableGatewayException;
+import com.ga.gatekeeper.model.ApiConsumer;
+import com.ga.gatekeeper.model.ApiConsumerStatus;
 import com.ga.gatekeeper.model.ApiService;
 import com.ga.gatekeeper.model.ApiServiceStatus;
 import com.ga.gatekeeper.model.HttpMethod;
 import com.ga.gatekeeper.model.Organization;
 import com.ga.gatekeeper.model.OrganizationStatus;
 import com.ga.gatekeeper.model.RouteRule;
+import com.ga.gatekeeper.repository.ApiConsumerRepository;
 import com.ga.gatekeeper.repository.ApiServiceRepository;
 import com.ga.gatekeeper.repository.OrganizationRepository;
 import com.ga.gatekeeper.security.ApiKeyAuthentication;
@@ -30,6 +34,7 @@ public class GatewayProxyService {
     private final GatewayProperties gatewayProperties;
     private final OrganizationRepository organizationRepository;
     private final ApiServiceRepository apiServiceRepository;
+    private final ApiConsumerRepository apiConsumerRepository;
     private final RouteMatcher routeMatcher;
     private final UpstreamProxyClient upstreamProxyClient;
     private final ApiKeyService apiKeyService;
@@ -38,6 +43,7 @@ public class GatewayProxyService {
             GatewayProperties gatewayProperties,
             OrganizationRepository organizationRepository,
             ApiServiceRepository apiServiceRepository,
+            ApiConsumerRepository apiConsumerRepository,
             RouteMatcher routeMatcher,
             UpstreamProxyClient upstreamProxyClient,
             ApiKeyService apiKeyService
@@ -45,6 +51,7 @@ public class GatewayProxyService {
         this.gatewayProperties = gatewayProperties;
         this.organizationRepository = organizationRepository;
         this.apiServiceRepository = apiServiceRepository;
+        this.apiConsumerRepository = apiConsumerRepository;
         this.routeMatcher = routeMatcher;
         this.upstreamProxyClient = upstreamProxyClient;
         this.apiKeyService = apiKeyService;
@@ -57,6 +64,7 @@ public class GatewayProxyService {
             String serviceSlug
     ) {
         ApiKeyAuthentication authentication = requireApiKeyAuthentication();
+        verifyConsumerActive(authentication);
         ApiService apiService = resolveActiveService(orgSlug, serviceSlug);
 
         verifyKeyBelongsToService(authentication, apiService);
@@ -99,6 +107,16 @@ public class GatewayProxyService {
         }
 
         return apiService;
+    }
+
+    private void verifyConsumerActive(ApiKeyAuthentication authentication) {
+        ApiConsumer apiConsumer = apiConsumerRepository
+                .findByIdAndOrganizationId(authentication.getApiConsumerId(), authentication.getOrganizationId())
+                .orElseThrow(AccessDeniedGatewayException::new);
+
+        if (apiConsumer.getStatus() != ApiConsumerStatus.ACTIVE) {
+            throw new ConsumerInactiveGatewayException();
+        }
     }
 
     private static void verifyKeyBelongsToService(ApiKeyAuthentication authentication, ApiService apiService) {
