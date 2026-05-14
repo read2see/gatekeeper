@@ -1,0 +1,293 @@
+package com.ga.gatekeeper.service;
+
+import com.ga.gatekeeper.dto.mapper.ApiKeyMapper;
+import com.ga.gatekeeper.exception.InvalidApiKeyException;
+import com.ga.gatekeeper.exception.InvalidApiKeyStatusTransitionException;
+import com.ga.gatekeeper.model.ApiKey;
+import com.ga.gatekeeper.model.ApiKeyStatus;
+import com.ga.gatekeeper.model.ApiService;
+import com.ga.gatekeeper.model.ApiServiceStatus;
+import com.ga.gatekeeper.model.Organization;
+import com.ga.gatekeeper.model.User;
+import com.ga.gatekeeper.repository.ApiKeyRepository;
+import com.ga.gatekeeper.repository.ApiServiceRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class ApiKeyServiceTest {
+
+    @Mock
+    private OrgAuthorizationService orgAuthorizationService;
+
+    @Mock
+    private ApiServiceRepository apiServiceRepository;
+
+    @Mock
+    private ApiKeyRepository apiKeyRepository;
+
+    @Mock
+    private ApiKeyMapper apiKeyMapper;
+
+    private PasswordEncoder passwordEncoder;
+    private ApiKeyService apiKeyService;
+
+    private User user;
+    private Organization organization;
+    private ApiService apiService;
+    private UUID organizationId;
+    private UUID serviceId;
+
+    @BeforeEach
+    void setUp() {
+        passwordEncoder = new BCryptPasswordEncoder();
+        apiKeyService = new ApiKeyService(
+                orgAuthorizationService,
+                apiServiceRepository,
+                apiKeyRepository,
+                apiKeyMapper,
+                passwordEncoder
+        );
+
+        organizationId = UUID.randomUUID();
+        serviceId = UUID.randomUUID();
+
+        user = new User();
+        user.setId(UUID.randomUUID());
+        user.setEmail("developer@example.com");
+
+        organization = new Organization();
+        organization.setId(organizationId);
+        organization.setName("Acme Corp");
+        organization.setSlug("acme");
+
+        apiService = new ApiService();
+        apiService.setId(serviceId);
+        apiService.setOrganization(organization);
+        apiService.setName("Payments API");
+        apiService.setSlug("payments");
+        apiService.setBaseUrl("http://localhost:9090");
+        apiService.setStatus(ApiServiceStatus.ACTIVE);
+    }
+
+    @Test
+    @DisplayName("Should create API key with prefix, hashed secret, and CSV scopes")
+    void shouldCreateApiKey() {
+        stubMutableService();
+        when(orgAuthorizationService.requireCurrentUser()).thenReturn(user);
+        when(apiKeyRepository.save(any(ApiKey.class))).thenAnswer(invocation -> {
+            ApiKey saved = invocation.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
+
+        ApiKeyService.IssuedApiKey issued = apiKeyService.create(
+                organizationId,
+                serviceId,
+                "  Production Key  ",
+                List.of("transactions.read", " health.read "),
+                LocalDateTime.now().plusDays(30)
+        );
+
+        ArgumentCaptor<ApiKey> keyCaptor = ArgumentCaptor.forClass(ApiKey.class);
+        verify(apiKeyRepository).save(keyCaptor.capture());
+
+        ApiKey saved = keyCaptor.getValue();
+        assertThat(issued.rawKey()).startsWith("gk_live_");
+        assertThat(saved.getKeyPrefix()).hasSize(12);
+        assertThat(saved.getKeyPrefix()).isEqualTo(issued.rawKey().substring(0, 12));
+        assertThat(saved.getKeyHash()).isNotEqualTo(issued.rawKey());
+        assertThat(passwordEncoder.matches(issued.rawKey(), saved.getKeyHash())).isTrue();
+        assertThat(saved.getScopes()).isEqualTo("transactions.read,health.read");
+        assertThat(saved.getStatus()).isEqualTo(ApiKeyStatus.ACTIVE);
+        assertThat(saved.getName()).isEqualTo("Production Key");
+        assertThat(saved.getOrganization()).isSameAs(organization);
+        assertThat(saved.getApiService()).isSameAs(apiService);
+        assertThat(saved.getCreatedByUser()).isSameAs(user);
+        assertThat(issued.apiKey()).isSameAs(saved);
+    }
+
+    @Test
+    @DisplayName("Should reject create when scopes are null, empty, or blank")
+    void shouldRejectBlankScopesOnCreate() {
+        stubMutableService();
+        when(orgAuthorizationService.requireCurrentUser()).thenReturn(user);
+
+        assertThatThrownBy(() -> apiKeyService.create(organizationId, serviceId, "Key", null, null))
+                .isInstanceOf(InvalidApiKeyException.class)
+                .hasMessage("At least one scope is required");
+
+        assertThatThrownBy(() -> apiKeyService.create(organizationId, serviceId, "Key", List.of(), null))
+                .isInstanceOf(InvalidApiKeyException.class)
+                .hasMessage("At least one scope is required");
+
+        assertThatThrownBy(() -> apiKeyService.create(organizationId, serviceId, "Key", List.of("  "), null))
+                .isInstanceOf(InvalidApiKeyException.class)
+                .hasMessage("Scope must not be blank");
+
+        verify(apiKeyRepository, never()).save(any(ApiKey.class));
+    }
+
+    @Test
+    @DisplayName("Should authenticate a valid raw API key")
+    void shouldAuthenticateValidRawKey() {
+        String rawKey = "gk_live_validkey1234567890";
+        ApiKey apiKey = buildActiveKey(rawKey, LocalDateTime.now().plusDays(1));
+
+        when(apiKeyRepository.findByKeyPrefixAndStatus(rawKey.substring(0, 12), ApiKeyStatus.ACTIVE))
+                .thenReturn(List.of(apiKey));
+
+        Optional<ApiKey> result = apiKeyService.authenticate(rawKey);
+
+        assertThat(result).containsSame(apiKey);
+    }
+
+    @Test
+    @DisplayName("Should reject authentication when prefix matches but hash does not")
+    void shouldRejectAuthenticationWhenHashDoesNotMatch() {
+        String rawKey = "gk_live_validkey1234567890";
+        ApiKey apiKey = buildActiveKey("gk_live_otherkey1234567890", LocalDateTime.now().plusDays(1));
+
+        when(apiKeyRepository.findByKeyPrefixAndStatus(rawKey.substring(0, 12), ApiKeyStatus.ACTIVE))
+                .thenReturn(List.of(apiKey));
+
+        assertThat(apiKeyService.authenticate(rawKey)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Should reject authentication for expired API keys")
+    void shouldRejectExpiredApiKey() {
+        String rawKey = "gk_live_expiredkey123456789";
+        ApiKey apiKey = buildActiveKey(rawKey, LocalDateTime.now().minusMinutes(1));
+
+        when(apiKeyRepository.findByKeyPrefixAndStatus(rawKey.substring(0, 12), ApiKeyStatus.ACTIVE))
+                .thenReturn(List.of(apiKey));
+
+        assertThat(apiKeyService.authenticate(rawKey)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Should reject authentication when raw key is shorter than lookup prefix")
+    void shouldRejectShortRawKey() {
+        assertThat(apiKeyService.authenticate("gk_live_sh")).isEmpty();
+        verify(apiKeyRepository, never()).findByKeyPrefixAndStatus(any(), any());
+    }
+
+    @Test
+    @DisplayName("Should revoke an active API key")
+    void shouldRevokeActiveApiKey() {
+        UUID keyId = UUID.randomUUID();
+        ApiKey apiKey = new ApiKey();
+        apiKey.setId(keyId);
+        apiKey.setStatus(ApiKeyStatus.ACTIVE);
+
+        stubMutableService();
+        when(apiKeyRepository.findByIdAndApiServiceId(keyId, serviceId)).thenReturn(Optional.of(apiKey));
+        when(apiKeyRepository.save(apiKey)).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ApiKey revoked = apiKeyService.revoke(organizationId, serviceId, keyId);
+
+        assertThat(revoked.getStatus()).isEqualTo(ApiKeyStatus.REVOKED);
+        verify(apiKeyRepository).save(apiKey);
+    }
+
+    @Test
+    @DisplayName("Should treat revoke as no-op when API key is already revoked")
+    void shouldNoOpWhenRevokingAlreadyRevokedKey() {
+        UUID keyId = UUID.randomUUID();
+        ApiKey apiKey = new ApiKey();
+        apiKey.setId(keyId);
+        apiKey.setStatus(ApiKeyStatus.REVOKED);
+
+        stubMutableService();
+        when(apiKeyRepository.findByIdAndApiServiceId(keyId, serviceId)).thenReturn(Optional.of(apiKey));
+        when(apiKeyRepository.save(apiKey)).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ApiKey revoked = apiKeyService.revoke(organizationId, serviceId, keyId);
+
+        assertThat(revoked.getStatus()).isEqualTo(ApiKeyStatus.REVOKED);
+    }
+
+    @Test
+    @DisplayName("Should reject reactivating a revoked API key")
+    void shouldRejectReactivatingRevokedApiKey() {
+        UUID keyId = UUID.randomUUID();
+        ApiKey apiKey = new ApiKey();
+        apiKey.setId(keyId);
+        apiKey.setStatus(ApiKeyStatus.REVOKED);
+
+        stubMutableService();
+        when(apiKeyRepository.findByIdAndApiServiceId(keyId, serviceId)).thenReturn(Optional.of(apiKey));
+
+        assertThatThrownBy(() -> apiKeyService.updateStatus(
+                organizationId,
+                serviceId,
+                keyId,
+                ApiKeyStatus.ACTIVE
+        ))
+                .isInstanceOf(InvalidApiKeyStatusTransitionException.class)
+                .hasMessage("Invalid API key status transition from REVOKED to ACTIVE");
+
+        verify(apiKeyRepository, never()).save(any(ApiKey.class));
+    }
+
+    @Test
+    @DisplayName("Should record usage timestamp when principal is a UUID")
+    void shouldRecordUsageForUuidPrincipal() {
+        UUID keyId = UUID.randomUUID();
+        ApiKey apiKey = new ApiKey();
+        apiKey.setId(keyId);
+        apiKey.setLastUsedAt(null);
+
+        when(apiKeyRepository.findById(keyId)).thenReturn(Optional.of(apiKey));
+        when(apiKeyRepository.save(apiKey)).thenAnswer(invocation -> invocation.getArgument(0));
+
+        apiKeyService.recordUsage(keyId);
+
+        assertThat(apiKey.getLastUsedAt()).isNotNull();
+        verify(apiKeyRepository).save(apiKey);
+    }
+
+    @Test
+    @DisplayName("Should ignore recordUsage when principal is not a UUID")
+    void shouldIgnoreRecordUsageForNonUuidPrincipal() {
+        apiKeyService.recordUsage("not-a-uuid");
+
+        verify(apiKeyRepository, never()).findById(any());
+        verify(apiKeyRepository, never()).save(any(ApiKey.class));
+    }
+
+    private void stubMutableService() {
+        when(apiServiceRepository.findByIdAndOrganizationId(serviceId, organizationId))
+                .thenReturn(Optional.of(apiService));
+    }
+
+    private ApiKey buildActiveKey(String rawKey, LocalDateTime expiresAt) {
+        ApiKey apiKey = new ApiKey();
+        apiKey.setId(UUID.randomUUID());
+        apiKey.setKeyPrefix(rawKey.substring(0, 12));
+        apiKey.setKeyHash(passwordEncoder.encode(rawKey));
+        apiKey.setStatus(ApiKeyStatus.ACTIVE);
+        apiKey.setExpiresAt(expiresAt);
+        return apiKey;
+    }
+}
