@@ -19,6 +19,15 @@ public final class ApiKeySpecification {
                 criteriaBuilder.equal(root.get("apiService").get("id"), apiServiceId);
     }
 
+    public static Specification<ApiKey> withConsumerId(UUID consumerId) {
+        return (root, query, criteriaBuilder) -> {
+            if (consumerId == null) {
+                return criteriaBuilder.conjunction();
+            }
+            return criteriaBuilder.equal(root.get("apiConsumer").get("id"), consumerId);
+        };
+    }
+
     public static Specification<ApiKey> withSearchCriteria(
             UUID id,
             String name,

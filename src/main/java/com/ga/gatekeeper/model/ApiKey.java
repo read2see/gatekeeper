@@ -36,6 +36,10 @@ public class ApiKey {
     @JoinColumn(name = "created_by_user_id", nullable = false)
     private User createdByUser;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "api_consumer_id", nullable = false)
+    private ApiConsumer apiConsumer;
+
     @Column(nullable = false)
     private String name;
 

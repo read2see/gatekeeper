@@ -1,14 +1,20 @@
 package com.ga.gatekeeper.service;
 
 import com.ga.gatekeeper.dto.mapper.ApiKeyMapper;
+import com.ga.gatekeeper.dto.response.apikey.ApiKeyResponse;
+import com.ga.gatekeeper.exception.ApiConsumerNotFoundException;
 import com.ga.gatekeeper.exception.InvalidApiKeyException;
 import com.ga.gatekeeper.exception.InvalidApiKeyStatusTransitionException;
+import com.ga.gatekeeper.model.ApiConsumer;
+import com.ga.gatekeeper.model.ApiConsumerStatus;
+import com.ga.gatekeeper.model.ApiConsumerType;
 import com.ga.gatekeeper.model.ApiKey;
 import com.ga.gatekeeper.model.ApiKeyStatus;
 import com.ga.gatekeeper.model.ApiService;
 import com.ga.gatekeeper.model.ApiServiceStatus;
 import com.ga.gatekeeper.model.Organization;
 import com.ga.gatekeeper.model.User;
+import com.ga.gatekeeper.repository.ApiConsumerRepository;
 import com.ga.gatekeeper.repository.ApiKeyRepository;
 import com.ga.gatekeeper.repository.ApiServiceRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +24,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -29,6 +39,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -43,6 +54,9 @@ class ApiKeyServiceTest {
     private ApiServiceRepository apiServiceRepository;
 
     @Mock
+    private ApiConsumerRepository apiConsumerRepository;
+
+    @Mock
     private ApiKeyRepository apiKeyRepository;
 
     @Mock
@@ -54,8 +68,10 @@ class ApiKeyServiceTest {
     private User user;
     private Organization organization;
     private ApiService apiService;
+    private ApiConsumer apiConsumer;
     private UUID organizationId;
     private UUID serviceId;
+    private UUID consumerId;
 
     @BeforeEach
     void setUp() {
@@ -63,6 +79,7 @@ class ApiKeyServiceTest {
         apiKeyService = new ApiKeyService(
                 orgAuthorizationService,
                 apiServiceRepository,
+                apiConsumerRepository,
                 apiKeyRepository,
                 apiKeyMapper,
                 passwordEncoder
@@ -70,6 +87,7 @@ class ApiKeyServiceTest {
 
         organizationId = UUID.randomUUID();
         serviceId = UUID.randomUUID();
+        consumerId = UUID.randomUUID();
 
         user = new User();
         user.setId(UUID.randomUUID());
@@ -87,12 +105,20 @@ class ApiKeyServiceTest {
         apiService.setSlug("payments");
         apiService.setBaseUrl("http://localhost:9090");
         apiService.setStatus(ApiServiceStatus.ACTIVE);
+
+        apiConsumer = new ApiConsumer();
+        apiConsumer.setId(consumerId);
+        apiConsumer.setOrganization(organization);
+        apiConsumer.setName("Mobile App");
+        apiConsumer.setType(ApiConsumerType.INTERNAL);
+        apiConsumer.setStatus(ApiConsumerStatus.ACTIVE);
     }
 
     @Test
     @DisplayName("Should create API key with prefix, hashed secret, and CSV scopes")
     void shouldCreateApiKey() {
         stubMutableService();
+        stubActiveConsumer();
         when(orgAuthorizationService.requireCurrentUser()).thenReturn(user);
         when(apiKeyRepository.save(any(ApiKey.class))).thenAnswer(invocation -> {
             ApiKey saved = invocation.getArgument(0);
@@ -103,6 +129,7 @@ class ApiKeyServiceTest {
         ApiKeyService.IssuedApiKey issued = apiKeyService.create(
                 organizationId,
                 serviceId,
+                consumerId,
                 "  Production Key  ",
                 List.of("transactions.read", " health.read "),
                 LocalDateTime.now().plusDays(30)
@@ -122,25 +149,86 @@ class ApiKeyServiceTest {
         assertThat(saved.getName()).isEqualTo("Production Key");
         assertThat(saved.getOrganization()).isSameAs(organization);
         assertThat(saved.getApiService()).isSameAs(apiService);
+        assertThat(saved.getApiConsumer()).isSameAs(apiConsumer);
         assertThat(saved.getCreatedByUser()).isSameAs(user);
         assertThat(issued.apiKey()).isSameAs(saved);
+    }
+
+    @Test
+    @DisplayName("Should reject create when consumer is not in organization")
+    void shouldRejectCreateWhenConsumerNotInOrganization() {
+        stubMutableService();
+        when(apiConsumerRepository.findByIdAndOrganizationId(consumerId, organizationId))
+                .thenReturn(Optional.empty());
+        when(orgAuthorizationService.requireCurrentUser()).thenReturn(user);
+
+        assertThatThrownBy(() -> apiKeyService.create(
+                organizationId,
+                serviceId,
+                consumerId,
+                "Key",
+                List.of("transactions.read"),
+                null
+        ))
+                .isInstanceOf(ApiConsumerNotFoundException.class);
+
+        verify(apiKeyRepository, never()).save(any(ApiKey.class));
+    }
+
+    @Test
+    @DisplayName("Should reject create when consumer is suspended or archived")
+    void shouldRejectCreateWhenConsumerNotActive() {
+        stubMutableService();
+        when(orgAuthorizationService.requireCurrentUser()).thenReturn(user);
+
+        apiConsumer.setStatus(ApiConsumerStatus.SUSPENDED);
+        when(apiConsumerRepository.findByIdAndOrganizationId(consumerId, organizationId))
+                .thenReturn(Optional.of(apiConsumer));
+
+        assertThatThrownBy(() -> apiKeyService.create(
+                organizationId,
+                serviceId,
+                consumerId,
+                "Key",
+                List.of("transactions.read"),
+                null
+        ))
+                .isInstanceOf(InvalidApiKeyException.class)
+                .hasMessage("API consumer is not active");
+
+        apiConsumer.setStatus(ApiConsumerStatus.ARCHIVED);
+        when(apiConsumerRepository.findByIdAndOrganizationId(consumerId, organizationId))
+                .thenReturn(Optional.of(apiConsumer));
+
+        assertThatThrownBy(() -> apiKeyService.create(
+                organizationId,
+                serviceId,
+                consumerId,
+                "Key",
+                List.of("transactions.read"),
+                null
+        ))
+                .isInstanceOf(ApiConsumerNotFoundException.class);
+
+        verify(apiKeyRepository, never()).save(any(ApiKey.class));
     }
 
     @Test
     @DisplayName("Should reject create when scopes are null, empty, or blank")
     void shouldRejectBlankScopesOnCreate() {
         stubMutableService();
+        stubActiveConsumer();
         when(orgAuthorizationService.requireCurrentUser()).thenReturn(user);
 
-        assertThatThrownBy(() -> apiKeyService.create(organizationId, serviceId, "Key", null, null))
+        assertThatThrownBy(() -> apiKeyService.create(organizationId, serviceId, consumerId, "Key", null, null))
                 .isInstanceOf(InvalidApiKeyException.class)
                 .hasMessage("At least one scope is required");
 
-        assertThatThrownBy(() -> apiKeyService.create(organizationId, serviceId, "Key", List.of(), null))
+        assertThatThrownBy(() -> apiKeyService.create(organizationId, serviceId, consumerId, "Key", List.of(), null))
                 .isInstanceOf(InvalidApiKeyException.class)
                 .hasMessage("At least one scope is required");
 
-        assertThatThrownBy(() -> apiKeyService.create(organizationId, serviceId, "Key", List.of("  "), null))
+        assertThatThrownBy(() -> apiKeyService.create(organizationId, serviceId, consumerId, "Key", List.of("  "), null))
                 .isInstanceOf(InvalidApiKeyException.class)
                 .hasMessage("Scope must not be blank");
 
@@ -170,6 +258,22 @@ class ApiKeyServiceTest {
         when(apiKeyRepository.findByKeyPrefixAndStatus(rawKey.substring(0, 12), ApiKeyStatus.ACTIVE))
                 .thenReturn(List.of(apiKey));
 
+        assertThat(apiKeyService.authenticate(rawKey)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Should reject authentication when linked consumer is not active")
+    void shouldRejectAuthenticationWhenConsumerNotActive() {
+        String rawKey = "gk_live_suspendedkey123456789";
+        ApiKey apiKey = buildActiveKey(rawKey, LocalDateTime.now().plusDays(1));
+
+        when(apiKeyRepository.findByKeyPrefixAndStatus(rawKey.substring(0, 12), ApiKeyStatus.ACTIVE))
+                .thenReturn(List.of(apiKey));
+
+        apiConsumer.setStatus(ApiConsumerStatus.SUSPENDED);
+        assertThat(apiKeyService.authenticate(rawKey)).isEmpty();
+
+        apiConsumer.setStatus(ApiConsumerStatus.ARCHIVED);
         assertThat(apiKeyService.authenticate(rawKey)).isEmpty();
     }
 
@@ -276,9 +380,58 @@ class ApiKeyServiceTest {
         verify(apiKeyRepository, never()).save(any(ApiKey.class));
     }
 
+    @Test
+    @DisplayName("Should list API keys filtered by consumer id")
+    void shouldListApiKeysFilteredByConsumerId() {
+        UUID keyId = UUID.randomUUID();
+        ApiKey apiKey = new ApiKey();
+        apiKey.setId(keyId);
+        apiKey.setApiConsumer(apiConsumer);
+
+        Pageable pageable = Pageable.unpaged();
+        Page<ApiKey> page = new PageImpl<>(List.of(apiKey));
+        ApiKeyResponse response = new ApiKeyResponse(
+                keyId,
+                consumerId,
+                "Mobile App",
+                "Production Key",
+                "gk_live_abc1",
+                List.of("transactions.read"),
+                ApiKeyStatus.ACTIVE,
+                null,
+                null,
+                null,
+                null
+        );
+
+        when(apiServiceRepository.findByIdAndOrganizationId(serviceId, organizationId))
+                .thenReturn(Optional.of(apiService));
+        when(apiKeyRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(page);
+        when(apiKeyMapper.toApiKeyResponses(page.getContent())).thenReturn(List.of(response));
+
+        var result = apiKeyService.list(
+                organizationId,
+                serviceId,
+                pageable,
+                null,
+                consumerId,
+                null,
+                null,
+                null
+        );
+
+        assertThat(result.items()).containsExactly(response);
+        verify(orgAuthorizationService).requireActiveMember(organizationId);
+    }
+
     private void stubMutableService() {
         when(apiServiceRepository.findByIdAndOrganizationId(serviceId, organizationId))
                 .thenReturn(Optional.of(apiService));
+    }
+
+    private void stubActiveConsumer() {
+        when(apiConsumerRepository.findByIdAndOrganizationId(consumerId, organizationId))
+                .thenReturn(Optional.of(apiConsumer));
     }
 
     private ApiKey buildActiveKey(String rawKey, LocalDateTime expiresAt) {
@@ -288,6 +441,7 @@ class ApiKeyServiceTest {
         apiKey.setKeyHash(passwordEncoder.encode(rawKey));
         apiKey.setStatus(ApiKeyStatus.ACTIVE);
         apiKey.setExpiresAt(expiresAt);
+        apiKey.setApiConsumer(apiConsumer);
         return apiKey;
     }
 }

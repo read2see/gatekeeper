@@ -14,6 +14,7 @@ public class ApiKeyAuthentication extends AbstractAuthenticationToken {
     private final UUID apiKeyId;
     private final UUID organizationId;
     private final UUID apiServiceId;
+    private final UUID apiConsumerId;
     private final Set<String> scopes;
 
     public ApiKeyAuthentication(ApiKey apiKey) {
@@ -21,6 +22,7 @@ public class ApiKeyAuthentication extends AbstractAuthenticationToken {
         this.apiKeyId = apiKey.getId();
         this.organizationId = apiKey.getOrganization().getId();
         this.apiServiceId = apiKey.getApiService().getId();
+        this.apiConsumerId = apiKey.getApiConsumer().getId();
         this.scopes = parseScopes(apiKey.getScopes());
         setAuthenticated(true);
     }
@@ -41,6 +43,10 @@ public class ApiKeyAuthentication extends AbstractAuthenticationToken {
 
     public UUID getApiServiceId() {
         return apiServiceId;
+    }
+
+    public UUID getApiConsumerId() {
+        return apiConsumerId;
     }
 
     public Set<String> getScopes() {

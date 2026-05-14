@@ -48,6 +48,7 @@ public class ApiKeyController {
         ApiKeyService.IssuedApiKey issued = apiKeyService.create(
                 organizationId,
                 serviceId,
+                request.consumerId(),
                 request.name(),
                 request.scopes(),
                 request.expiresAt()
@@ -60,6 +61,7 @@ public class ApiKeyController {
             @PathVariable UUID organizationId,
             @PathVariable UUID serviceId,
             @RequestParam(required = false) UUID id,
+            @RequestParam(required = false, name = "consumer_id") UUID consumerId,
             @RequestParam(required = false) String name,
             @RequestParam(required = false) ApiKeyStatus status,
             @RequestParam(required = false) String search,
@@ -70,6 +72,7 @@ public class ApiKeyController {
                 serviceId,
                 pageable,
                 id,
+                consumerId,
                 name,
                 status,
                 search
