@@ -20,21 +20,21 @@ import java.util.UUID;
 @Service
 public class OrgAuthorizationService {
 
-    private static final String ORG_OWNER_ROLE = "ORG_OWNER";
-    private static final String ORG_DEVELOPER_ROLE = "ORG_DEVELOPER";
-
     private final UserRepository userRepository;
     private final OrganizationRepository organizationRepository;
     private final MembershipRepository membershipRepository;
+    private final PermissionService permissionService;
 
     public OrgAuthorizationService(
             UserRepository userRepository,
             OrganizationRepository organizationRepository,
-            MembershipRepository membershipRepository
+            MembershipRepository membershipRepository,
+            PermissionService permissionService
     ) {
         this.userRepository = userRepository;
         this.organizationRepository = organizationRepository;
         this.membershipRepository = membershipRepository;
+        this.permissionService = permissionService;
     }
 
     public User requireCurrentUser() {
@@ -48,7 +48,15 @@ public class OrgAuthorizationService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
     }
 
-    public Membership requireActiveMember(UUID orgId) {
+    public void requireOrgPermission(UUID orgId, String permissionCode) {
+        permissionService.requireOrgPermission(
+                SecurityContextHolder.getContext().getAuthentication(),
+                orgId,
+                permissionCode
+        );
+    }
+
+    public Membership requireOrgMembership(UUID orgId) {
         User user = requireCurrentUser();
 
         if (!organizationRepository.existsById(orgId)) {
@@ -61,30 +69,6 @@ public class OrgAuthorizationService {
                         MembershipStatus.ACTIVE
                 )
                 .orElseThrow(OrganizationAccessDeniedException::new);
-    }
-
-    public Membership requireOrgOwner(UUID orgId) {
-        Membership membership = requireActiveMember(orgId);
-        if (!isOwnerRole(membership.getRole().getCode())) {
-            throw new OrganizationAccessDeniedException();
-        }
-        return membership;
-    }
-
-    public Membership requireOrgDeveloperOrOwner(UUID orgId) {
-        Membership membership = requireActiveMember(orgId);
-        if (!isDeveloperOrOwnerRole(membership.getRole().getCode())) {
-            throw new OrganizationAccessDeniedException();
-        }
-        return membership;
-    }
-
-    public boolean isOwnerRole(String roleCode) {
-        return ORG_OWNER_ROLE.equals(roleCode);
-    }
-
-    public boolean isDeveloperOrOwnerRole(String roleCode) {
-        return isOwnerRole(roleCode) || ORG_DEVELOPER_ROLE.equals(roleCode);
     }
 
     private static String resolveAuthenticatedEmail(Authentication authentication) {
