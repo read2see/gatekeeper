@@ -7,6 +7,7 @@ import com.ga.gatekeeper.gateway.exception.InsufficientScopeGatewayException;
 import com.ga.gatekeeper.gateway.exception.RouteNotFoundGatewayException;
 import com.ga.gatekeeper.gateway.exception.ServiceNotFoundGatewayException;
 import com.ga.gatekeeper.gateway.exception.ServiceUnavailableGatewayException;
+import com.ga.gatekeeper.gateway.ratelimit.RateLimitEnforcer;
 import com.ga.gatekeeper.model.ApiConsumer;
 import com.ga.gatekeeper.model.ApiConsumerStatus;
 import com.ga.gatekeeper.model.ApiService;
@@ -38,6 +39,7 @@ public class GatewayProxyService {
     private final RouteMatcher routeMatcher;
     private final UpstreamProxyClient upstreamProxyClient;
     private final ApiKeyService apiKeyService;
+    private final RateLimitEnforcer rateLimitEnforcer;
 
     public GatewayProxyService(
             GatewayProperties gatewayProperties,
@@ -46,7 +48,8 @@ public class GatewayProxyService {
             ApiConsumerRepository apiConsumerRepository,
             RouteMatcher routeMatcher,
             UpstreamProxyClient upstreamProxyClient,
-            ApiKeyService apiKeyService
+            ApiKeyService apiKeyService,
+            RateLimitEnforcer rateLimitEnforcer
     ) {
         this.gatewayProperties = gatewayProperties;
         this.organizationRepository = organizationRepository;
@@ -55,6 +58,7 @@ public class GatewayProxyService {
         this.routeMatcher = routeMatcher;
         this.upstreamProxyClient = upstreamProxyClient;
         this.apiKeyService = apiKeyService;
+        this.rateLimitEnforcer = rateLimitEnforcer;
     }
 
     public void proxy(
@@ -77,6 +81,8 @@ public class GatewayProxyService {
                 .orElseThrow(RouteNotFoundGatewayException::new);
 
         verifyScope(authentication, matchedRule.getRequiredScope());
+
+        rateLimitEnforcer.enforce((UUID) authentication.getPrincipal());
 
         upstreamProxyClient.forward(request, response, apiService, upstreamPath);
         apiKeyService.recordUsage(authentication.getPrincipal());

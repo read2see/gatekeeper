@@ -15,6 +15,9 @@ public class GatewayExceptionHandler {
 
     @ExceptionHandler(GatewayException.class)
     public void handleGatewayException(GatewayException ex, HttpServletResponse response) throws IOException {
+        if (ex instanceof RateLimitExceededGatewayException rateLimitEx) {
+            response.setHeader("Retry-After", String.valueOf(rateLimitEx.getRetryAfterSeconds()));
+        }
         writeError(response, ex.getHttpStatus(), new GatewayErrorResponse(ex.getCode(), ex.getMessage()));
     }
 

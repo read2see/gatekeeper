@@ -29,6 +29,7 @@ public class GlobalExceptionHandler {
     private static final String ROUTE_RULE_NOT_FOUND_MESSAGE = "Route rule not found";
     private static final String API_KEY_NOT_FOUND_MESSAGE = "API key not found";
     private static final String API_CONSUMER_NOT_FOUND_MESSAGE = "API consumer not found";
+    private static final String RATE_LIMIT_POLICY_NOT_FOUND_MESSAGE = "Rate limit policy not found";
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(
@@ -371,6 +372,52 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidConsumerStatusTransitionException.class)
     public ResponseEntity<ErrorResponse> handleInvalidConsumerStatusTransition(
             InvalidConsumerStatusTransitionException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI()
+        );
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    @ExceptionHandler(ApiRateLimitPolicyNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleApiRateLimitPolicyNotFound(
+            ApiRateLimitPolicyNotFoundException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.NOT_FOUND.value(),
+                HttpStatus.NOT_FOUND.getReasonPhrase(),
+                RATE_LIMIT_POLICY_NOT_FOUND_MESSAGE,
+                request.getRequestURI()
+        );
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+    }
+
+    @ExceptionHandler(DuplicateApiRateLimitPolicyException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateApiRateLimitPolicy(
+            DuplicateApiRateLimitPolicyException ex,
+            HttpServletRequest request
+    ) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        fieldErrors.put("rate_limit_policy", ex.getMessage());
+
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.CONFLICT.value(),
+                HttpStatus.CONFLICT.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI(),
+                fieldErrors
+        );
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+    }
+
+    @ExceptionHandler(InvalidApiRateLimitPolicyException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidApiRateLimitPolicy(
+            InvalidApiRateLimitPolicyException ex,
             HttpServletRequest request
     ) {
         ErrorResponse body = ErrorResponse.of(

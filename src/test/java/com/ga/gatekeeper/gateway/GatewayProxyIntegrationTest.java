@@ -32,6 +32,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -157,6 +158,40 @@ class GatewayProxyIntegrationTest {
                         .header("X-Api-Key", apiKey))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("invalid_api_key"));
+    }
+
+    @Test
+    @DisplayName("Should return 429 when rate limit is exceeded")
+    void shouldReturn429WhenRateLimitExceeded() throws Exception {
+        CreatedApiKey limitedKey = createApiKeyWithId(
+                ownerCookie,
+                organizationId,
+                serviceId,
+                "Rate Limited Key",
+                "transactions.read"
+        );
+        createRateLimitPolicy(ownerCookie, organizationId, serviceId, limitedKey.id(), 2, "MINUTES", 1);
+
+        wireMock.stubFor(get(urlEqualTo("/v1/transactions/rate-limited"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("{\"status\":\"ok\"}")));
+
+        for (int i = 0; i < 2; i++) {
+            mockMvc.perform(get("/gateway/{orgSlug}/{serviceSlug}/v1/transactions/rate-limited", ORG_SLUG, SERVICE_SLUG)
+                            .header("X-Api-Key", limitedKey.key()))
+                    .andExpect(status().isOk())
+                    .andExpect(content().json("{\"status\":\"ok\"}"));
+        }
+
+        mockMvc.perform(get("/gateway/{orgSlug}/{serviceSlug}/v1/transactions/rate-limited", ORG_SLUG, SERVICE_SLUG)
+                        .header("X-Api-Key", limitedKey.key()))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("rate_limit_exceeded"))
+                .andExpect(header().exists("Retry-After"));
+
+        wireMock.verify(2, getRequestedFor(urlEqualTo("/v1/transactions/rate-limited")));
     }
 
     @Test
@@ -294,6 +329,16 @@ class GatewayProxyIntegrationTest {
             String name,
             String scope
     ) throws Exception {
+        return createApiKeyWithId(authCookie, organizationId, serviceId, name, scope).key();
+    }
+
+    private CreatedApiKey createApiKeyWithId(
+            Cookie authCookie,
+            UUID organizationId,
+            UUID serviceId,
+            String name,
+            String scope
+    ) throws Exception {
         MvcResult result = mockMvc.perform(post(
                         "/api/organizations/{organizationId}/services/{serviceId}/api-keys",
                         organizationId,
@@ -311,7 +356,37 @@ class GatewayProxyIntegrationTest {
                 .andExpect(jsonPath("$.key").value(notNullValue()))
                 .andReturn();
 
-        return extractKeyFromResponse(result.getResponse().getContentAsString());
+        String responseBody = result.getResponse().getContentAsString();
+        return new CreatedApiKey(extractIdFromResponse(responseBody), extractKeyFromResponse(responseBody));
+    }
+
+    private void createRateLimitPolicy(
+            Cookie authCookie,
+            UUID organizationId,
+            UUID serviceId,
+            UUID apiKeyId,
+            int requestLimit,
+            String windowUnit,
+            int windowSize
+    ) throws Exception {
+        mockMvc.perform(post(
+                        "/api/organizations/{organizationId}/services/{serviceId}/api-keys/{apiKeyId}/rate-limit-policy",
+                        organizationId,
+                        serviceId,
+                        apiKeyId)
+                        .cookie(authCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "request_limit": %d,
+                                  "window_unit": "%s",
+                                  "window_size": %d
+                                }
+                                """.formatted(requestLimit, windowUnit, windowSize)))
+                .andExpect(status().isCreated());
+    }
+
+    private record CreatedApiKey(UUID id, String key) {
     }
 
     private static UUID extractIdFromResponse(String responseBody) {
