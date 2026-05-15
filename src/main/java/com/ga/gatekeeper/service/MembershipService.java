@@ -7,6 +7,7 @@ import com.ga.gatekeeper.dto.response.organization.MembershipResponse;
 import com.ga.gatekeeper.exception.MembershipNotFoundException;
 import com.ga.gatekeeper.model.Membership;
 import com.ga.gatekeeper.model.MembershipStatus;
+import com.ga.gatekeeper.model.PermissionCodes;
 import com.ga.gatekeeper.repository.MembershipRepository;
 import com.ga.gatekeeper.specification.MembershipSpecification;
 import org.springframework.data.domain.Page;
@@ -44,7 +45,7 @@ public class MembershipService {
             String fullName,
             String search
     ) {
-        orgAuthorizationService.requireActiveMember(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_MEMBERS_VIEW);
 
         Specification<Membership> spec = MembershipSpecification.forOrganization(organizationId)
                 .and(MembershipSpecification.withSearchCriteria(
@@ -69,7 +70,7 @@ public class MembershipService {
     }
 
     public Membership get(UUID organizationId, UUID membershipId) {
-        orgAuthorizationService.requireActiveMember(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_MEMBERS_VIEW);
 
         Membership membership = membershipRepository.findByIdAndOrganizationId(membershipId, organizationId)
                 .orElseThrow(MembershipNotFoundException::new);

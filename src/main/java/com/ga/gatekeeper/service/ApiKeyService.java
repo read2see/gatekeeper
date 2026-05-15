@@ -15,6 +15,7 @@ import com.ga.gatekeeper.model.ApiKey;
 import com.ga.gatekeeper.model.ApiKeyStatus;
 import com.ga.gatekeeper.model.ApiService;
 import com.ga.gatekeeper.model.ApiServiceStatus;
+import com.ga.gatekeeper.model.PermissionCodes;
 import com.ga.gatekeeper.model.User;
 import com.ga.gatekeeper.repository.ApiConsumerRepository;
 import com.ga.gatekeeper.repository.ApiKeyRepository;
@@ -74,7 +75,7 @@ public class ApiKeyService {
             List<String> scopes,
             LocalDateTime expiresAt
     ) {
-        orgAuthorizationService.requireOrgDeveloperOrOwner(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_API_KEYS_CREATE);
         User createdBy = orgAuthorizationService.requireCurrentUser();
         ApiService apiService = requireMutableService(organizationId, serviceId);
         ApiConsumer apiConsumer = requireActiveConsumer(organizationId, consumerId);
@@ -109,7 +110,7 @@ public class ApiKeyService {
             ApiKeyStatus status,
             String search
     ) {
-        orgAuthorizationService.requireActiveMember(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_API_KEYS_VIEW);
         requireVisibleService(organizationId, serviceId);
 
         Specification<ApiKey> spec = ApiKeySpecification.forApiService(serviceId)
@@ -124,7 +125,7 @@ public class ApiKeyService {
     }
 
     public ApiKey get(UUID organizationId, UUID serviceId, UUID keyId) {
-        orgAuthorizationService.requireActiveMember(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_API_KEYS_VIEW);
         requireVisibleService(organizationId, serviceId);
         return requireVisibleApiKey(serviceId, keyId);
     }
@@ -136,7 +137,7 @@ public class ApiKeyService {
             UUID keyId,
             ApiKeyStatus targetStatus
     ) {
-        orgAuthorizationService.requireOrgDeveloperOrOwner(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_API_KEYS_REVOKE);
         requireMutableService(organizationId, serviceId);
 
         ApiKey apiKey = requireVisibleApiKey(serviceId, keyId);

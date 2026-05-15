@@ -9,6 +9,7 @@ import com.ga.gatekeeper.model.ApiKey;
 import com.ga.gatekeeper.model.ApiRateLimitPolicy;
 import com.ga.gatekeeper.model.ApiService;
 import com.ga.gatekeeper.model.ApiServiceStatus;
+import com.ga.gatekeeper.model.PermissionCodes;
 import com.ga.gatekeeper.model.RateLimitWindowUnit;
 import com.ga.gatekeeper.repository.ApiKeyRepository;
 import com.ga.gatekeeper.repository.ApiRateLimitPolicyRepository;
@@ -47,7 +48,7 @@ public class ApiRateLimitPolicyService {
             RateLimitWindowUnit windowUnit,
             int windowSize
     ) {
-        orgAuthorizationService.requireOrgDeveloperOrOwner(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_RATE_LIMITS_MANAGE);
         requireMutableService(organizationId, serviceId);
 
         ApiKey apiKey = requireVisibleApiKey(serviceId, apiKeyId);
@@ -68,7 +69,7 @@ public class ApiRateLimitPolicyService {
     }
 
     public ApiRateLimitPolicy get(UUID organizationId, UUID serviceId, UUID apiKeyId) {
-        orgAuthorizationService.requireActiveMember(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_RATE_LIMITS_VIEW);
         requireVisibleService(organizationId, serviceId);
         requireVisibleApiKey(serviceId, apiKeyId);
         return requirePolicy(apiKeyId);
@@ -84,7 +85,7 @@ public class ApiRateLimitPolicyService {
             Integer windowSize,
             Boolean active
     ) {
-        orgAuthorizationService.requireOrgDeveloperOrOwner(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_RATE_LIMITS_MANAGE);
         requireMutableService(organizationId, serviceId);
         requireVisibleApiKey(serviceId, apiKeyId);
 
@@ -119,7 +120,7 @@ public class ApiRateLimitPolicyService {
             UUID apiKeyId,
             boolean active
     ) {
-        orgAuthorizationService.requireOrgDeveloperOrOwner(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_RATE_LIMITS_MANAGE);
         requireMutableService(organizationId, serviceId);
         requireVisibleApiKey(serviceId, apiKeyId);
 
@@ -131,7 +132,7 @@ public class ApiRateLimitPolicyService {
 
     @Transactional
     public ApiRateLimitPolicy delete(UUID organizationId, UUID serviceId, UUID apiKeyId) {
-        orgAuthorizationService.requireOrgDeveloperOrOwner(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_RATE_LIMITS_MANAGE);
         requireMutableService(organizationId, serviceId);
         requireVisibleApiKey(serviceId, apiKeyId);
 

@@ -11,6 +11,7 @@ import com.ga.gatekeeper.exception.RouteRuleNotFoundException;
 import com.ga.gatekeeper.model.ApiService;
 import com.ga.gatekeeper.model.ApiServiceStatus;
 import com.ga.gatekeeper.model.HttpMethod;
+import com.ga.gatekeeper.model.PermissionCodes;
 import com.ga.gatekeeper.model.RouteRule;
 import com.ga.gatekeeper.repository.ApiServiceRepository;
 import com.ga.gatekeeper.repository.RouteRuleRepository;
@@ -56,7 +57,7 @@ public class RouteRuleService {
             String pathPattern,
             String requiredScope
     ) {
-        orgAuthorizationService.requireOrgDeveloperOrOwner(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_ROUTE_RULES_CREATE);
 
         ApiService apiService = requireMutableService(organizationId, serviceId);
         String normalizedPathPattern = validateAndNormalizePathPattern(pathPattern);
@@ -88,7 +89,7 @@ public class RouteRuleService {
             Boolean active,
             String search
     ) {
-        orgAuthorizationService.requireActiveMember(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_ROUTE_RULES_VIEW);
         requireVisibleService(organizationId, serviceId);
 
         Specification<RouteRule> spec = RouteRuleSpecification.forApiService(serviceId)
@@ -103,7 +104,7 @@ public class RouteRuleService {
     }
 
     public RouteRule get(UUID organizationId, UUID serviceId, UUID routeRuleId) {
-        orgAuthorizationService.requireActiveMember(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_ROUTE_RULES_VIEW);
         requireVisibleService(organizationId, serviceId);
         return requireVisibleRouteRule(serviceId, routeRuleId);
     }
@@ -118,7 +119,10 @@ public class RouteRuleService {
             String requiredScope,
             Boolean active
     ) {
-        orgAuthorizationService.requireOrgDeveloperOrOwner(organizationId);
+        String permission = Boolean.FALSE.equals(active)
+                ? PermissionCodes.ORG_ROUTE_RULES_DEACTIVATE
+                : PermissionCodes.ORG_ROUTE_RULES_UPDATE;
+        orgAuthorizationService.requireOrgPermission(organizationId, permission);
         requireMutableService(organizationId, serviceId);
 
         RouteRule routeRule = requireVisibleRouteRule(serviceId, routeRuleId);
@@ -147,7 +151,10 @@ public class RouteRuleService {
 
     @Transactional
     public RouteRule updateStatus(UUID organizationId, UUID serviceId, UUID routeRuleId, boolean active) {
-        orgAuthorizationService.requireOrgDeveloperOrOwner(organizationId);
+        String permission = active
+                ? PermissionCodes.ORG_ROUTE_RULES_UPDATE
+                : PermissionCodes.ORG_ROUTE_RULES_DEACTIVATE;
+        orgAuthorizationService.requireOrgPermission(organizationId, permission);
         requireMutableService(organizationId, serviceId);
 
         RouteRule routeRule = requireVisibleRouteRule(serviceId, routeRuleId);
@@ -158,7 +165,7 @@ public class RouteRuleService {
 
     @Transactional
     public RouteRule delete(UUID organizationId, UUID serviceId, UUID routeRuleId) {
-        orgAuthorizationService.requireOrgDeveloperOrOwner(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_ROUTE_RULES_DEACTIVATE);
         requireMutableService(organizationId, serviceId);
 
         RouteRule routeRule = requireVisibleRouteRule(serviceId, routeRuleId);
