@@ -30,6 +30,7 @@ public class GlobalExceptionHandler {
     private static final String API_KEY_NOT_FOUND_MESSAGE = "API key not found";
     private static final String API_CONSUMER_NOT_FOUND_MESSAGE = "API consumer not found";
     private static final String RATE_LIMIT_POLICY_NOT_FOUND_MESSAGE = "Rate limit policy not found";
+    private static final String USAGE_LOG_NOT_FOUND_MESSAGE = "Usage log not found";
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(
@@ -322,6 +323,20 @@ public class GlobalExceptionHandler {
                 HttpStatus.NOT_FOUND.value(),
                 HttpStatus.NOT_FOUND.getReasonPhrase(),
                 API_KEY_NOT_FOUND_MESSAGE,
+                request.getRequestURI()
+        );
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+    }
+
+    @ExceptionHandler(UsageLogNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleUsageLogNotFound(
+            UsageLogNotFoundException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.NOT_FOUND.value(),
+                HttpStatus.NOT_FOUND.getReasonPhrase(),
+                USAGE_LOG_NOT_FOUND_MESSAGE,
                 request.getRequestURI()
         );
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
