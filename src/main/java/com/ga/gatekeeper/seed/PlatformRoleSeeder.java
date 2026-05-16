@@ -3,16 +3,18 @@ package com.ga.gatekeeper.seed;
 import com.ga.gatekeeper.model.Role;
 import com.ga.gatekeeper.model.ScopeType;
 import com.ga.gatekeeper.repository.RoleRepository;
-import org.springframework.boot.CommandLineRunner;
-import org.springframework.context.annotation.Profile;
-import org.springframework.core.annotation.Order;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile("dev")
-@Order(1)
-public class PlatformRoleSeeder implements CommandLineRunner {
+public class PlatformRoleSeeder implements Seeder {
+
+    private static final Logger log = LoggerFactory.getLogger(PlatformRoleSeeder.class);
+
     public static final String PLATFORM_ADMIN_CODE = "PLATFORM_ADMIN";
+    public static final String PLATFORM_STAFF_CODE = "PLATFORM_STAFF";
+
     private final RoleRepository roleRepository;
 
     public PlatformRoleSeeder(RoleRepository roleRepository) {
@@ -20,16 +22,30 @@ public class PlatformRoleSeeder implements CommandLineRunner {
     }
 
     @Override
-    public void run(String... args) throws Exception {
-        if(roleRepository.findByCode(PLATFORM_ADMIN_CODE).isPresent()) {
-            return;
+    public void seed() {
+        log.info("PlatformRoleSeeder: starting");
+
+        boolean adminSeeded = seedRole(PLATFORM_ADMIN_CODE, "Platform Admin");
+        boolean staffSeeded = seedRole(PLATFORM_STAFF_CODE, "Platform Staff");
+
+        if (!adminSeeded && !staffSeeded) {
+            log.info("PlatformRoleSeeder: skipped, already seeded");
+        } else {
+            log.info("PlatformRoleSeeder: finished");
+        }
+    }
+
+    private boolean seedRole(String code, String name) {
+        if (roleRepository.findByCode(code).isPresent()) {
+            return false;
         }
 
-        Role platformAdmin = new Role();
-        platformAdmin.setName("Platform Admin");
-        platformAdmin.setCode(PLATFORM_ADMIN_CODE);
-        platformAdmin.setScopeType(ScopeType.PLATFORM);
-        platformAdmin.setSystemRole(true);
-        roleRepository.save(platformAdmin);
+        Role role = new Role();
+        role.setName(name);
+        role.setCode(code);
+        role.setScopeType(ScopeType.PLATFORM);
+        role.setSystemRole(true);
+        roleRepository.save(role);
+        return true;
     }
 }

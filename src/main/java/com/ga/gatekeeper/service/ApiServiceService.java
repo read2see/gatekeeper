@@ -11,6 +11,7 @@ import com.ga.gatekeeper.exception.OrganizationNotFoundException;
 import com.ga.gatekeeper.model.ApiService;
 import com.ga.gatekeeper.model.ApiServiceStatus;
 import com.ga.gatekeeper.model.Organization;
+import com.ga.gatekeeper.model.PermissionCodes;
 import com.ga.gatekeeper.repository.ApiServiceRepository;
 import com.ga.gatekeeper.repository.OrganizationRepository;
 import com.ga.gatekeeper.specification.ApiServiceSpecification;
@@ -57,7 +58,7 @@ public class ApiServiceService {
             String internalAuthHeaderName,
             String internalSecret
     ) {
-        orgAuthorizationService.requireOrgDeveloperOrOwner(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_SERVICES_CREATE);
 
         Organization organization = organizationRepository.findById(organizationId)
                 .orElseThrow(OrganizationNotFoundException::new);
@@ -86,7 +87,7 @@ public class ApiServiceService {
             boolean includeArchived,
             String search
     ) {
-        orgAuthorizationService.requireActiveMember(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_SERVICES_VIEW);
 
         Specification<ApiService> spec = ApiServiceSpecification.forOrganization(organizationId)
                 .and(ApiServiceSpecification.withSearchCriteria(id, name, slug, status))
@@ -105,7 +106,7 @@ public class ApiServiceService {
     }
 
     public ApiService get(UUID organizationId, UUID serviceId) {
-        orgAuthorizationService.requireActiveMember(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_SERVICES_VIEW);
         return requireVisibleService(organizationId, serviceId);
     }
 
@@ -119,7 +120,7 @@ public class ApiServiceService {
             String internalAuthHeaderName,
             String internalSecret
     ) {
-        orgAuthorizationService.requireOrgDeveloperOrOwner(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_SERVICES_UPDATE);
 
         ApiService apiService = requireMutableService(organizationId, serviceId);
 
@@ -149,7 +150,10 @@ public class ApiServiceService {
 
     @Transactional
     public ApiService updateStatus(UUID organizationId, UUID serviceId, ApiServiceStatus targetStatus) {
-        orgAuthorizationService.requireOrgDeveloperOrOwner(organizationId);
+        String permission = targetStatus == ApiServiceStatus.ARCHIVED
+                ? PermissionCodes.ORG_SERVICES_DEACTIVATE
+                : PermissionCodes.ORG_SERVICES_UPDATE;
+        orgAuthorizationService.requireOrgPermission(organizationId, permission);
 
         ApiService apiService = requireMutableService(organizationId, serviceId);
         validateStatusTransition(apiService.getStatus(), targetStatus);

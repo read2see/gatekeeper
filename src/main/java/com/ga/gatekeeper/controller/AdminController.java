@@ -33,7 +33,7 @@ public class AdminController {
     }
 
     @GetMapping("/organizations")
-    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
+    @PreAuthorize("@permissionService.hasPlatformPermission(authentication, 'platform.organizations.view')")
     public ApiResponse<ListResponse<OrganizationAdminResponse>> listOrganizations(
             @RequestParam(required = false) UUID id,
             @RequestParam(required = false) String name,

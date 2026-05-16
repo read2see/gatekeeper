@@ -141,6 +141,33 @@ class ApiConsumerIntegrationTest {
     }
 
     @Test
+    @DisplayName("Should allow ORG_DEVELOPER to suspend consumer but deny archive delete")
+    void shouldAllowDeveloperToSuspendButDenyArchiveDelete() throws Exception {
+        Cookie ownerCookie = loginUser("consumer-dev-perm-owner@example.com");
+        Cookie developerCookie = loginUser("consumer-dev-perm@example.com");
+        UUID organizationId = createOrganization(ownerCookie, "Consumer Dev Perm Org", "consumer-dev-perm-org");
+        addOrgMember("consumer-dev-perm@example.com", organizationId, OrganizationRoleSeeder.ORG_DEVELOPER_CODE);
+        UUID consumerId = createApiConsumer(ownerCookie, organizationId, "Dev Perm Consumer", "INTERNAL");
+
+        mockMvc.perform(patch("/api/organizations/{organizationId}/consumers/{consumerId}/status",
+                        organizationId, consumerId)
+                        .cookie(developerCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "status": "SUSPENDED"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SUSPENDED"));
+
+        mockMvc.perform(delete("/api/organizations/{organizationId}/consumers/{consumerId}", organizationId, consumerId)
+                        .cookie(developerCookie))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+    }
+
+    @Test
     @DisplayName("Should allow ORG_DEVELOPER to create and update consumers")
     void shouldAllowDeveloperToManageConsumers() throws Exception {
         Cookie ownerCookie = loginUser("consumer-dev-owner@example.com");

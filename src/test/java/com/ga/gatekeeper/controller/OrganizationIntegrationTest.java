@@ -246,7 +246,50 @@ class OrganizationIntegrationTest {
     }
 
     @Test
-    @DisplayName("Should allow active member to list memberships")
+    @DisplayName("Should allow ORG_VIEWER to get organization details")
+    void shouldAllowViewerToGetOrganization() throws Exception {
+        Cookie ownerCookie = loginUser("viewer-get-owner@example.com");
+        Cookie viewerCookie = loginUser("viewer-get@example.com");
+        UUID organizationId = createOrganization(ownerCookie, "Viewer Get Org", "viewer-get-org");
+        addOrgMember("viewer-get@example.com", organizationId, OrganizationRoleSeeder.ORG_VIEWER_CODE);
+
+        mockMvc.perform(get("/api/organizations/{organizationId}", organizationId).cookie(viewerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(organizationId.toString()))
+                .andExpect(jsonPath("$.name").value("Viewer Get Org"))
+                .andExpect(jsonPath("$.role_code").value(OrganizationRoleSeeder.ORG_VIEWER_CODE));
+    }
+
+    @Test
+    @DisplayName("Should return 403 when ORG_DEVELOPER tries to list memberships")
+    void shouldDenyDeveloperFromListingMemberships() throws Exception {
+        Cookie ownerCookie = loginUser("members-dev-deny-owner@example.com");
+        Cookie developerCookie = loginUser("members-dev-deny@example.com");
+        UUID organizationId = createOrganization(ownerCookie, "Dev Deny Org", "dev-deny-org");
+        addOrgMember("members-dev-deny@example.com", organizationId, OrganizationRoleSeeder.ORG_DEVELOPER_CODE);
+
+        mockMvc.perform(get("/api/organizations/{organizationId}/memberships", organizationId)
+                        .cookie(developerCookie))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+    }
+
+    @Test
+    @DisplayName("Should return 403 when ORG_VIEWER tries to list memberships")
+    void shouldDenyViewerFromListingMemberships() throws Exception {
+        Cookie ownerCookie = loginUser("members-viewer-deny-owner@example.com");
+        Cookie viewerCookie = loginUser("members-viewer-deny@example.com");
+        UUID organizationId = createOrganization(ownerCookie, "Viewer Deny Org", "viewer-deny-org");
+        addOrgMember("members-viewer-deny@example.com", organizationId, OrganizationRoleSeeder.ORG_VIEWER_CODE);
+
+        mockMvc.perform(get("/api/organizations/{organizationId}/memberships", organizationId)
+                        .cookie(viewerCookie))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+    }
+
+    @Test
+    @DisplayName("Should allow owner to list memberships")
     void shouldAllowActiveMemberToListMemberships() throws Exception {
         Cookie ownerCookie = loginUser("members-list-owner@example.com");
         loginUser("members-list-dev@example.com");

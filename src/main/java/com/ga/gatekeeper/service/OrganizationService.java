@@ -11,6 +11,7 @@ import com.ga.gatekeeper.model.Membership;
 import com.ga.gatekeeper.model.MembershipStatus;
 import com.ga.gatekeeper.model.Organization;
 import com.ga.gatekeeper.model.OrganizationStatus;
+import com.ga.gatekeeper.model.PermissionCodes;
 import com.ga.gatekeeper.model.Role;
 import com.ga.gatekeeper.model.User;
 import com.ga.gatekeeper.repository.MembershipRepository;
@@ -36,6 +37,7 @@ public class OrganizationService {
     private final OrganizationRepository organizationRepository;
     private final MembershipRepository membershipRepository;
     private final RoleRepository roleRepository;
+    private final RoleAssignmentValidator roleAssignmentValidator;
     private final OrganizationMapper organizationMapper;
 
     public OrganizationService(
@@ -43,12 +45,14 @@ public class OrganizationService {
             OrganizationRepository organizationRepository,
             MembershipRepository membershipRepository,
             RoleRepository roleRepository,
+            RoleAssignmentValidator roleAssignmentValidator,
             OrganizationMapper organizationMapper
     ) {
         this.orgAuthorizationService = orgAuthorizationService;
         this.organizationRepository = organizationRepository;
         this.membershipRepository = membershipRepository;
         this.roleRepository = roleRepository;
+        this.roleAssignmentValidator = roleAssignmentValidator;
         this.organizationMapper = organizationMapper;
     }
 
@@ -130,7 +134,8 @@ public class OrganizationService {
     }
 
     public OrganizationWithRole get(UUID organizationId) {
-        Membership membership = orgAuthorizationService.requireActiveMember(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_SETTINGS_VIEW);
+        Membership membership = orgAuthorizationService.requireOrgMembership(organizationId);
         Organization organization = organizationRepository.findById(organizationId)
                 .orElseThrow(OrganizationNotFoundException::new);
 
@@ -139,7 +144,8 @@ public class OrganizationService {
 
     @Transactional
     public OrganizationWithRole update(UUID organizationId, String name, String slug) {
-        Membership membership = orgAuthorizationService.requireOrgOwner(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_SETTINGS_UPDATE);
+        Membership membership = orgAuthorizationService.requireOrgMembership(organizationId);
         Organization organization = organizationRepository.findById(organizationId)
                 .orElseThrow(OrganizationNotFoundException::new);
 
@@ -183,8 +189,10 @@ public class OrganizationService {
     }
 
     private Role requireOrgOwnerRole() {
-        return roleRepository.findByCode(OrganizationRoleSeeder.ORG_OWNER_CODE)
+        Role ownerRole = roleRepository.findByCode(OrganizationRoleSeeder.ORG_OWNER_CODE)
                 .orElseThrow(() -> new IllegalStateException("ORG_OWNER role is not configured"));
+        roleAssignmentValidator.validateOrganizationRole(ownerRole);
+        return ownerRole;
     }
 
     public record OrganizationWithRole(Organization organization, String roleCode) {

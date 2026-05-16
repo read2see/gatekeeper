@@ -98,6 +98,31 @@ class AdminControllerTest {
     }
 
     @Test
+    @DisplayName("Should return paginated organization list for platform staff")
+    void shouldListOrganizationsForPlatformStaff() throws Exception {
+        Cookie authCookie = loginRegisteredUserWithPlatformStaff("platform-staff-list@example.com");
+        createOrganization("Staff List Alpha", "staff-list-alpha");
+        createOrganization("Staff List Beta", "staff-list-beta");
+
+        mockMvc.perform(get("/api/admin/organizations")
+                        .param("name", "Staff List")
+                        .cookie(authCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data.items", hasSize(2)))
+                .andExpect(jsonPath("$.data.meta.total").value(2));
+    }
+
+    @Test
+    @DisplayName("Should return 403 when platform staff tries to access admin health")
+    void shouldRejectPlatformStaffFromAdminHealth() throws Exception {
+        Cookie authCookie = loginRegisteredUserWithPlatformStaff("platform-staff-health@example.com");
+
+        mockMvc.perform(get("/api/admin/health").cookie(authCookie))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     @DisplayName("Should filter organizations by name on admin list")
     void shouldFilterOrganizationsByNameOnAdminList() throws Exception {
         Cookie authCookie = loginRegisteredUser("platform-admin-filter@example.com", true);
@@ -169,6 +194,38 @@ class AdminControllerTest {
         return organizationRepository.save(organization);
     }
 
+    private Cookie loginRegisteredUserWithPlatformStaff(String email) throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "%s",
+                                  "password": "password123",
+                                  "full_name": "Platform Staff User"
+                                }
+                                """.formatted(email)))
+                .andExpect(status().isCreated());
+
+        User user = userRepository.findByEmail(email).orElseThrow();
+        user.setEmailVerified(true);
+        userRepository.save(user);
+        assignPlatformStaffRole(user);
+
+        MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "%s",
+                                  "password": "password123"
+                                }
+                                """.formatted(email)))
+                .andExpect(status().isOk())
+                .andExpect(cookie().exists(JwtUtils.ACCESS_TOKEN_COOKIE_NAME))
+                .andReturn();
+
+        return loginResult.getResponse().getCookie(JwtUtils.ACCESS_TOKEN_COOKIE_NAME);
+    }
+
     private void assignPlatformAdminRole(User user) {
         Role platformAdmin = roleRepository.findByCode(PlatformRoleSeeder.PLATFORM_ADMIN_CODE)
                 .orElseGet(() -> {
@@ -183,6 +240,23 @@ class AdminControllerTest {
         UserPlatformRole assignment = new UserPlatformRole();
         assignment.setUser(user);
         assignment.setRole(platformAdmin);
+        userPlatformRoleRepository.save(assignment);
+    }
+
+    private void assignPlatformStaffRole(User user) {
+        Role platformStaff = roleRepository.findByCode(PlatformRoleSeeder.PLATFORM_STAFF_CODE)
+                .orElseGet(() -> {
+                    Role role = new Role();
+                    role.setName("Platform Staff");
+                    role.setCode(PlatformRoleSeeder.PLATFORM_STAFF_CODE);
+                    role.setScopeType(ScopeType.PLATFORM);
+                    role.setSystemRole(true);
+                    return roleRepository.save(role);
+                });
+
+        UserPlatformRole assignment = new UserPlatformRole();
+        assignment.setUser(user);
+        assignment.setRole(platformStaff);
         userPlatformRoleRepository.save(assignment);
     }
 }

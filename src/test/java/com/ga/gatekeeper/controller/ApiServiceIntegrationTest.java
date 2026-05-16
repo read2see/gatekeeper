@@ -149,6 +149,80 @@ class ApiServiceIntegrationTest {
     }
 
     @Test
+    @DisplayName("Should allow ORG_DEVELOPER to suspend service but deny archive and delete")
+    void shouldAllowDeveloperToSuspendButDenyArchiveAndDelete() throws Exception {
+        Cookie ownerCookie = loginUser("svc-dev-perm-owner@example.com");
+        Cookie developerCookie = loginUser("svc-dev-perm@example.com");
+        UUID organizationId = createOrganization(ownerCookie, "Dev Perm Org", "dev-perm-org");
+        addOrgMember("svc-dev-perm@example.com", organizationId, OrganizationRoleSeeder.ORG_DEVELOPER_CODE);
+        UUID serviceId = createApiService(ownerCookie, organizationId, "Dev Perm Service", "dev-perm-service");
+
+        mockMvc.perform(patch("/api/organizations/{organizationId}/services/{serviceId}/status",
+                        organizationId, serviceId)
+                        .cookie(developerCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "status": "SUSPENDED"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SUSPENDED"));
+
+        mockMvc.perform(patch("/api/organizations/{organizationId}/services/{serviceId}/status",
+                        organizationId, serviceId)
+                        .cookie(developerCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "status": "ARCHIVED"
+                                }
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+
+        mockMvc.perform(delete("/api/organizations/{organizationId}/services/{serviceId}", organizationId, serviceId)
+                        .cookie(developerCookie))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+    }
+
+    @Test
+    @DisplayName("Should deny ORG_DEVELOPER from deactivating or deleting route rules")
+    void shouldDenyDeveloperFromRouteRuleDeactivateAndDelete() throws Exception {
+        Cookie ownerCookie = loginUser("route-dev-deny-owner@example.com");
+        Cookie developerCookie = loginUser("route-dev-deny@example.com");
+        UUID organizationId = createOrganization(ownerCookie, "Route Dev Deny Org", "route-dev-deny-org");
+        addOrgMember("route-dev-deny@example.com", organizationId, OrganizationRoleSeeder.ORG_DEVELOPER_CODE);
+        UUID serviceId = createApiService(ownerCookie, organizationId, "Route Dev Deny Service", "route-dev-deny-service");
+        UUID routeRuleId = createRouteRule(ownerCookie, organizationId, serviceId, "GET", "/dev-deny", "dev.read");
+
+        mockMvc.perform(patch(
+                        "/api/organizations/{organizationId}/services/{serviceId}/route-rules/{routeRuleId}/status",
+                        organizationId,
+                        serviceId,
+                        routeRuleId)
+                        .cookie(developerCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "active": false
+                                }
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+
+        mockMvc.perform(delete(
+                        "/api/organizations/{organizationId}/services/{serviceId}/route-rules/{routeRuleId}",
+                        organizationId,
+                        serviceId,
+                        routeRuleId)
+                        .cookie(developerCookie))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+    }
+
+    @Test
     @DisplayName("Should allow ORG_DEVELOPER to create and update route rules")
     void shouldAllowDeveloperToManageRouteRules() throws Exception {
         Cookie ownerCookie = loginUser("route-owner@example.com");

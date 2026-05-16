@@ -11,6 +11,7 @@ import com.ga.gatekeeper.model.ApiConsumer;
 import com.ga.gatekeeper.model.ApiConsumerStatus;
 import com.ga.gatekeeper.model.ApiConsumerType;
 import com.ga.gatekeeper.model.Organization;
+import com.ga.gatekeeper.model.PermissionCodes;
 import com.ga.gatekeeper.repository.ApiConsumerRepository;
 import com.ga.gatekeeper.repository.OrganizationRepository;
 import com.ga.gatekeeper.specification.ApiConsumerSpecification;
@@ -45,7 +46,7 @@ public class ApiConsumerService {
 
     @Transactional
     public ApiConsumer create(UUID organizationId, String name, ApiConsumerType type) {
-        orgAuthorizationService.requireOrgDeveloperOrOwner(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_API_CONSUMERS_CREATE);
 
         Organization organization = organizationRepository.findById(organizationId)
                 .orElseThrow(OrganizationNotFoundException::new);
@@ -69,7 +70,7 @@ public class ApiConsumerService {
             boolean includeArchived,
             String search
     ) {
-        orgAuthorizationService.requireActiveMember(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_API_CONSUMERS_VIEW);
 
         Specification<ApiConsumer> spec = ApiConsumerSpecification.forOrganization(organizationId)
                 .and(ApiConsumerSpecification.withSearchCriteria(id, name, type, status))
@@ -88,13 +89,13 @@ public class ApiConsumerService {
     }
 
     public ApiConsumer get(UUID organizationId, UUID consumerId) {
-        orgAuthorizationService.requireActiveMember(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_API_CONSUMERS_VIEW);
         return requireVisibleConsumer(organizationId, consumerId);
     }
 
     @Transactional
     public ApiConsumer update(UUID organizationId, UUID consumerId, String name, ApiConsumerType type) {
-        orgAuthorizationService.requireOrgDeveloperOrOwner(organizationId);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_API_CONSUMERS_UPDATE);
 
         ApiConsumer apiConsumer = requireMutableConsumer(organizationId, consumerId);
 
@@ -111,7 +112,10 @@ public class ApiConsumerService {
 
     @Transactional
     public ApiConsumer updateStatus(UUID organizationId, UUID consumerId, ApiConsumerStatus targetStatus) {
-        orgAuthorizationService.requireOrgDeveloperOrOwner(organizationId);
+        String permission = targetStatus == ApiConsumerStatus.ARCHIVED
+                ? PermissionCodes.ORG_API_CONSUMERS_DEACTIVATE
+                : PermissionCodes.ORG_API_CONSUMERS_UPDATE;
+        orgAuthorizationService.requireOrgPermission(organizationId, permission);
 
         ApiConsumer apiConsumer = requireMutableConsumer(organizationId, consumerId);
         validateStatusTransition(apiConsumer.getStatus(), targetStatus);
