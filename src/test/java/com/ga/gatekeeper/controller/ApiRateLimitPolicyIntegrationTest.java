@@ -181,6 +181,58 @@ class ApiRateLimitPolicyIntegrationTest {
     }
 
     @Test
+    @DisplayName("Should allow ORG_DEVELOPER to manage rate limit policies")
+    void shouldAllowDeveloperToManageRateLimitPolicies() throws Exception {
+        Cookie ownerCookie = loginUser("rate-limit-dev-owner@example.com");
+        Cookie developerCookie = loginUser("rate-limit-developer@example.com");
+        UUID organizationId = createOrganization(ownerCookie, "Rate Limit Dev Org", "rate-limit-dev-org");
+        addOrgMember("rate-limit-developer@example.com", organizationId, OrganizationRoleSeeder.ORG_DEVELOPER_CODE);
+        UUID consumerId = createApiConsumer(ownerCookie, organizationId, "Dev Consumer", "INTERNAL");
+        UUID serviceId = createApiService(ownerCookie, organizationId, "Dev Service", "rate-limit-dev-service");
+        UUID apiKeyId = createApiKey(ownerCookie, organizationId, serviceId, consumerId, "Dev Key", "api.read");
+
+        mockMvc.perform(post(
+                        "/api/organizations/{organizationId}/services/{serviceId}/api-keys/{apiKeyId}/rate-limit-policy",
+                        organizationId,
+                        serviceId,
+                        apiKeyId)
+                        .cookie(developerCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "request_limit": 25,
+                                  "window_unit": "MINUTES",
+                                  "window_size": 1
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.request_limit").value(25));
+
+        mockMvc.perform(patch(
+                        "/api/organizations/{organizationId}/services/{serviceId}/api-keys/{apiKeyId}/rate-limit-policy",
+                        organizationId,
+                        serviceId,
+                        apiKeyId)
+                        .cookie(developerCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "request_limit": 30
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.request_limit").value(30));
+
+        mockMvc.perform(delete(
+                        "/api/organizations/{organizationId}/services/{serviceId}/api-keys/{apiKeyId}/rate-limit-policy",
+                        organizationId,
+                        serviceId,
+                        apiKeyId)
+                        .cookie(developerCookie))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     @DisplayName("Should allow ORG_VIEWER to read but deny rate limit policy mutations")
     void shouldEnforceViewerReadOnlyAccess() throws Exception {
         Cookie ownerCookie = loginUser("rate-limit-viewer-owner@example.com");
