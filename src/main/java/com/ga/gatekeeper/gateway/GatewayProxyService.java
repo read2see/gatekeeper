@@ -3,6 +3,7 @@ package com.ga.gatekeeper.gateway;
 import com.ga.gatekeeper.config.GatewayProperties;
 import com.ga.gatekeeper.gateway.exception.AccessDeniedGatewayException;
 import com.ga.gatekeeper.gateway.exception.ConsumerInactiveGatewayException;
+import com.ga.gatekeeper.gateway.exception.GatewayException;
 import com.ga.gatekeeper.gateway.exception.InsufficientScopeGatewayException;
 import com.ga.gatekeeper.gateway.exception.RouteNotFoundGatewayException;
 import com.ga.gatekeeper.gateway.exception.ServiceNotFoundGatewayException;
@@ -40,6 +41,7 @@ public class GatewayProxyService {
     private final UpstreamProxyClient upstreamProxyClient;
     private final ApiKeyService apiKeyService;
     private final RateLimitEnforcer rateLimitEnforcer;
+    private final UsageLogRecorder usageLogRecorder;
 
     public GatewayProxyService(
             GatewayProperties gatewayProperties,
@@ -49,7 +51,8 @@ public class GatewayProxyService {
             RouteMatcher routeMatcher,
             UpstreamProxyClient upstreamProxyClient,
             ApiKeyService apiKeyService,
-            RateLimitEnforcer rateLimitEnforcer
+            RateLimitEnforcer rateLimitEnforcer,
+            UsageLogRecorder usageLogRecorder
     ) {
         this.gatewayProperties = gatewayProperties;
         this.organizationRepository = organizationRepository;
@@ -59,6 +62,7 @@ public class GatewayProxyService {
         this.upstreamProxyClient = upstreamProxyClient;
         this.apiKeyService = apiKeyService;
         this.rateLimitEnforcer = rateLimitEnforcer;
+        this.usageLogRecorder = usageLogRecorder;
     }
 
     public void proxy(
@@ -68,24 +72,48 @@ public class GatewayProxyService {
             String serviceSlug
     ) {
         ApiKeyAuthentication authentication = requireApiKeyAuthentication();
-        verifyConsumerActive(authentication);
-        ApiService apiService = resolveActiveService(orgSlug, serviceSlug);
-
-        verifyKeyBelongsToService(authentication, apiService);
-
         String upstreamPath = extractUpstreamPath(request, orgSlug, serviceSlug);
-        HttpMethod requestMethod = HttpMethod.valueOf(request.getMethod());
+        UsageLogRecorder.Context logContext = usageLogRecorder.begin(authentication, request, upstreamPath);
+        long startedAt = System.currentTimeMillis();
 
-        RouteRule matchedRule = routeMatcher
-                .match(apiService.getId(), requestMethod, upstreamPath)
-                .orElseThrow(RouteNotFoundGatewayException::new);
+        try {
+            verifyConsumerActive(authentication);
+            ApiService apiService = resolveActiveService(orgSlug, serviceSlug);
 
-        verifyScope(authentication, matchedRule.getRequiredScope());
+            verifyKeyBelongsToService(authentication, apiService);
 
-        rateLimitEnforcer.enforce((UUID) authentication.getPrincipal());
+            logContext.setTargetUrl(UpstreamProxyClient.buildTargetUrl(
+                    apiService.getBaseUrl(),
+                    upstreamPath,
+                    request.getQueryString()
+            ));
 
-        upstreamProxyClient.forward(request, response, apiService, upstreamPath);
-        apiKeyService.recordUsage(authentication.getPrincipal());
+            HttpMethod requestMethod = HttpMethod.valueOf(request.getMethod());
+
+            RouteRule matchedRule = routeMatcher
+                    .match(apiService.getId(), requestMethod, upstreamPath)
+                    .orElseThrow(RouteNotFoundGatewayException::new);
+
+            verifyScope(authentication, matchedRule.getRequiredScope());
+
+            rateLimitEnforcer.enforce((UUID) authentication.getPrincipal());
+
+            UpstreamProxyClient.ProxyResult result = upstreamProxyClient.forward(
+                    request,
+                    response,
+                    apiService,
+                    upstreamPath
+            );
+            usageLogRecorder.recordSuccess(logContext, result, elapsedMs(startedAt));
+            apiKeyService.recordUsage(authentication.getPrincipal());
+        } catch (GatewayException ex) {
+            usageLogRecorder.recordFailure(logContext, ex, elapsedMs(startedAt), logContext.targetUrl());
+            throw ex;
+        }
+    }
+
+    private static int elapsedMs(long startedAt) {
+        return (int) Math.min(Integer.MAX_VALUE, System.currentTimeMillis() - startedAt);
     }
 
     private ApiKeyAuthentication requireApiKeyAuthentication() {

@@ -26,6 +26,8 @@ import java.util.Set;
 @Component
 public class UpstreamProxyClient {
 
+    public record ProxyResult(String targetUrl, int statusCode) {}
+
     private final GatewayProperties gatewayProperties;
     private final SecretEncryptionService secretEncryptionService;
     private final RestClient restClient;
@@ -41,7 +43,7 @@ public class UpstreamProxyClient {
         this.restClient = buildRestClient(gatewayProperties);
     }
 
-    public void forward(
+    public ProxyResult forward(
             HttpServletRequest inboundRequest,
             HttpServletResponse outboundResponse,
             ApiService apiService,
@@ -59,9 +61,11 @@ public class UpstreamProxyClient {
             requestSpec.body(streamRequestBody(inboundRequest));
         }
 
+        int[] statusCode = new int[1];
         try {
             requestSpec.exchange((request, upstreamResponse) -> {
                 copyUpstreamResponse(upstreamResponse, outboundResponse);
+                statusCode[0] = upstreamResponse.getStatusCode().value();
                 return null;
             });
         } catch (ResourceAccessException ex) {
@@ -72,6 +76,8 @@ public class UpstreamProxyClient {
         } catch (RuntimeException ex) {
             throw UpstreamGatewayException.badGateway();
         }
+
+        return new ProxyResult(targetUrl, statusCode[0]);
     }
 
     private void copyUpstreamResponse(ClientHttpResponse upstreamResponse, HttpServletResponse outboundResponse)
@@ -164,7 +170,7 @@ public class UpstreamProxyClient {
         return transferEncoding != null && transferEncoding.equalsIgnoreCase("chunked");
     }
 
-    private static String buildTargetUrl(String baseUrl, String upstreamPath, String queryString) {
+    static String buildTargetUrl(String baseUrl, String upstreamPath, String queryString) {
         String normalizedBase = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
         String normalizedPath = upstreamPath.startsWith("/") ? upstreamPath : "/" + upstreamPath;
         String targetUrl = normalizedBase + normalizedPath;
