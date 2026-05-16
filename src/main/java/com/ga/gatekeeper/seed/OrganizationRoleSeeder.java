@@ -3,15 +3,14 @@ package com.ga.gatekeeper.seed;
 import com.ga.gatekeeper.model.Role;
 import com.ga.gatekeeper.model.ScopeType;
 import com.ga.gatekeeper.repository.RoleRepository;
-import org.springframework.boot.CommandLineRunner;
-import org.springframework.context.annotation.Profile;
-import org.springframework.core.annotation.Order;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile("dev")
-@Order(2)
-public class OrganizationRoleSeeder implements CommandLineRunner {
+public class OrganizationRoleSeeder implements Seeder {
+
+    private static final Logger log = LoggerFactory.getLogger(OrganizationRoleSeeder.class);
 
     public static final String ORG_OWNER_CODE = "ORG_OWNER";
     public static final String ORG_DEVELOPER_CODE = "ORG_DEVELOPER";
@@ -24,15 +23,23 @@ public class OrganizationRoleSeeder implements CommandLineRunner {
     }
 
     @Override
-    public void run(String... args) {
-        seedRole(ORG_OWNER_CODE, "Organization Owner");
-        seedRole(ORG_DEVELOPER_CODE, "Organization Developer");
-        seedRole(ORG_VIEWER_CODE, "Organization Viewer");
+    public void seed() {
+        log.info("OrganizationRoleSeeder: starting");
+
+        boolean ownerSeeded = seedRole(ORG_OWNER_CODE, "Organization Owner");
+        boolean developerSeeded = seedRole(ORG_DEVELOPER_CODE, "Organization Developer");
+        boolean viewerSeeded = seedRole(ORG_VIEWER_CODE, "Organization Viewer");
+
+        if (!ownerSeeded && !developerSeeded && !viewerSeeded) {
+            log.info("OrganizationRoleSeeder: skipped, already seeded");
+        } else {
+            log.info("OrganizationRoleSeeder: finished");
+        }
     }
 
-    private void seedRole(String code, String name) {
+    private boolean seedRole(String code, String name) {
         if (roleRepository.findByCode(code).isPresent()) {
-            return;
+            return false;
         }
 
         Role role = new Role();
@@ -41,5 +48,6 @@ public class OrganizationRoleSeeder implements CommandLineRunner {
         role.setScopeType(ScopeType.ORGANIZATION);
         role.setSystemRole(true);
         roleRepository.save(role);
+        return true;
     }
 }
