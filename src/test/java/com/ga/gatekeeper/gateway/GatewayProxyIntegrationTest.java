@@ -1,8 +1,11 @@
 package com.ga.gatekeeper.gateway;
 
+import com.ga.gatekeeper.model.UsageLog;
 import com.ga.gatekeeper.model.User;
+import com.ga.gatekeeper.repository.UsageLogRepository;
 import com.ga.gatekeeper.repository.UserRepository;
 import com.ga.gatekeeper.security.JwtUtils;
+import com.ga.gatekeeper.specification.UsageLogSpecification;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +19,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
@@ -26,6 +30,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -42,10 +47,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @TestPropertySource(properties = "app.encryption.secret=abcdefghijklmnopqrstuvwxyz123456")
 class GatewayProxyIntegrationTest {
 
-    private static final String ORG_SLUG = "gateway-proxy-org";
     private static final String SERVICE_SLUG = "payments-api";
     private static final String INTERNAL_AUTH_HEADER = "X-Internal-Token";
     private static final String INTERNAL_SECRET = "upstream-secret-token";
+
+    private String orgSlug;
 
     @RegisterExtension
     static WireMockExtension wireMock = WireMockExtension.newInstance()
@@ -58,6 +64,9 @@ class GatewayProxyIntegrationTest {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private UsageLogRepository usageLogRepository;
+
     private Cookie ownerCookie;
     private UUID organizationId;
     private UUID serviceId;
@@ -67,8 +76,9 @@ class GatewayProxyIntegrationTest {
     @BeforeEach
     void setUp() throws Exception {
         wireMock.resetAll();
-        ownerCookie = loginUser("gateway-proxy-owner@example.com");
-        organizationId = createOrganization(ownerCookie, "Gateway Proxy Org", ORG_SLUG);
+        orgSlug = "gateway-proxy-org-" + UUID.randomUUID();
+        ownerCookie = loginUser("gateway-proxy-owner-" + UUID.randomUUID() + "@example.com");
+        organizationId = createOrganization(ownerCookie, "Gateway Proxy Org", orgSlug);
         consumerId = createApiConsumer(ownerCookie, organizationId, "Gateway Consumer", "INTERNAL");
         serviceId = createApiService(
                 ownerCookie,
@@ -84,59 +94,96 @@ class GatewayProxyIntegrationTest {
     }
 
     @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @DisplayName("Should forward authenticated gateway requests to upstream with internal auth header")
     void shouldForwardRequestToUpstreamWithInternalAuthHeader() throws Exception {
+        String requestId = UUID.randomUUID().toString();
         wireMock.stubFor(get(urlEqualTo("/v1/transactions/123"))
                 .willReturn(aResponse()
                         .withStatus(200)
                         .withHeader("Content-Type", "application/json")
                         .withBody("{\"status\":\"ok\"}")));
 
-        mockMvc.perform(get("/gateway/{orgSlug}/{serviceSlug}/v1/transactions/123", ORG_SLUG, SERVICE_SLUG)
-                        .header("X-Api-Key", apiKey))
+        mockMvc.perform(get("/gateway/{orgSlug}/{serviceSlug}/v1/transactions/123", orgSlug, SERVICE_SLUG)
+                        .header("X-Api-Key", apiKey)
+                        .header("X-Request-Id", requestId))
                 .andExpect(status().isOk())
                 .andExpect(content().json("{\"status\":\"ok\"}"));
 
         wireMock.verify(getRequestedFor(urlEqualTo("/v1/transactions/123"))
                 .withHeader(INTERNAL_AUTH_HEADER, equalTo(INTERNAL_SECRET))
                 .withoutHeader("X-Api-Key"));
+
+        UsageLog usageLog = findLogByRequestId(requestId);
+        assertThat(usageLog.getStatusCode()).isEqualTo(200);
+        assertThat(usageLog.getErrorCode()).isNull();
+        assertThat(usageLog.isRateLimited()).isFalse();
+        assertThat(usageLog.getPath()).isEqualTo("/v1/transactions/123");
+        assertThat(usageLog.getTargetUrl()).contains("/v1/transactions/123");
     }
 
     @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @DisplayName("Should reject gateway requests without an API key")
     void shouldRejectMissingApiKey() throws Exception {
-        mockMvc.perform(get("/gateway/{orgSlug}/{serviceSlug}/v1/transactions/123", ORG_SLUG, SERVICE_SLUG))
+        long countBefore = countLogsForOrganization();
+
+        mockMvc.perform(get("/gateway/{orgSlug}/{serviceSlug}/v1/transactions/123", orgSlug, SERVICE_SLUG))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("invalid_api_key"));
+
+        assertThat(countLogsForOrganization()).isEqualTo(countBefore);
     }
 
     @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @DisplayName("Should reject gateway requests with an invalid API key")
     void shouldRejectInvalidApiKey() throws Exception {
-        mockMvc.perform(get("/gateway/{orgSlug}/{serviceSlug}/v1/transactions/123", ORG_SLUG, SERVICE_SLUG)
+        long countBefore = countLogsForOrganization();
+
+        mockMvc.perform(get("/gateway/{orgSlug}/{serviceSlug}/v1/transactions/123", orgSlug, SERVICE_SLUG)
                         .header("X-Api-Key", "gk_live_invalid_key_value"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("invalid_api_key"));
+
+        assertThat(countLogsForOrganization()).isEqualTo(countBefore);
     }
 
     @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @DisplayName("Should reject gateway requests when API key lacks required scope")
     void shouldRejectInsufficientScope() throws Exception {
         String readOnlyKey = createApiKey(ownerCookie, organizationId, serviceId, "Read Only Key", "health.read");
+        String requestId = UUID.randomUUID().toString();
 
-        mockMvc.perform(get("/gateway/{orgSlug}/{serviceSlug}/v1/transactions/123", ORG_SLUG, SERVICE_SLUG)
-                        .header("X-Api-Key", readOnlyKey))
+        mockMvc.perform(get("/gateway/{orgSlug}/{serviceSlug}/v1/transactions/123", orgSlug, SERVICE_SLUG)
+                        .header("X-Api-Key", readOnlyKey)
+                        .header("X-Request-Id", requestId))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("insufficient_scope"));
+
+        UsageLog usageLog = findLogByRequestId(requestId);
+        assertThat(usageLog.getStatusCode()).isEqualTo(403);
+        assertThat(usageLog.getErrorCode()).isEqualTo("insufficient_scope");
+        assertThat(usageLog.isRateLimited()).isFalse();
     }
 
     @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @DisplayName("Should return not found when no route rule matches the upstream path")
     void shouldReturnNotFoundForUnregisteredRoute() throws Exception {
-        mockMvc.perform(get("/gateway/{orgSlug}/{serviceSlug}/v1/customers/999", ORG_SLUG, SERVICE_SLUG)
-                        .header("X-Api-Key", apiKey))
+        String requestId = UUID.randomUUID().toString();
+
+        mockMvc.perform(get("/gateway/{orgSlug}/{serviceSlug}/v1/customers/999", orgSlug, SERVICE_SLUG)
+                        .header("X-Api-Key", apiKey)
+                        .header("X-Request-Id", requestId))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("route_not_found"));
+
+        UsageLog usageLog = findLogByRequestId(requestId);
+        assertThat(usageLog.getStatusCode()).isEqualTo(404);
+        assertThat(usageLog.getErrorCode()).isEqualTo("route_not_found");
+        assertThat(usageLog.getTargetUrl()).isNotNull();
     }
 
     @Test
@@ -154,13 +201,14 @@ class GatewayProxyIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SUSPENDED"));
 
-        mockMvc.perform(get("/gateway/{orgSlug}/{serviceSlug}/v1/transactions/123", ORG_SLUG, SERVICE_SLUG)
+        mockMvc.perform(get("/gateway/{orgSlug}/{serviceSlug}/v1/transactions/123", orgSlug, SERVICE_SLUG)
                         .header("X-Api-Key", apiKey))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("invalid_api_key"));
     }
 
     @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @DisplayName("Should return 429 when rate limit is exceeded")
     void shouldReturn429WhenRateLimitExceeded() throws Exception {
         CreatedApiKey limitedKey = createApiKeyWithId(
@@ -179,19 +227,26 @@ class GatewayProxyIntegrationTest {
                         .withBody("{\"status\":\"ok\"}")));
 
         for (int i = 0; i < 2; i++) {
-            mockMvc.perform(get("/gateway/{orgSlug}/{serviceSlug}/v1/transactions/rate-limited", ORG_SLUG, SERVICE_SLUG)
+            mockMvc.perform(get("/gateway/{orgSlug}/{serviceSlug}/v1/transactions/rate-limited", orgSlug, SERVICE_SLUG)
                             .header("X-Api-Key", limitedKey.key()))
                     .andExpect(status().isOk())
                     .andExpect(content().json("{\"status\":\"ok\"}"));
         }
 
-        mockMvc.perform(get("/gateway/{orgSlug}/{serviceSlug}/v1/transactions/rate-limited", ORG_SLUG, SERVICE_SLUG)
-                        .header("X-Api-Key", limitedKey.key()))
+        String requestId = UUID.randomUUID().toString();
+        mockMvc.perform(get("/gateway/{orgSlug}/{serviceSlug}/v1/transactions/rate-limited", orgSlug, SERVICE_SLUG)
+                        .header("X-Api-Key", limitedKey.key())
+                        .header("X-Request-Id", requestId))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("rate_limit_exceeded"))
                 .andExpect(header().exists("Retry-After"));
 
         wireMock.verify(2, getRequestedFor(urlEqualTo("/v1/transactions/rate-limited")));
+
+        UsageLog usageLog = findLogByRequestId(requestId);
+        assertThat(usageLog.getStatusCode()).isEqualTo(429);
+        assertThat(usageLog.getErrorCode()).isEqualTo("rate_limit_exceeded");
+        assertThat(usageLog.isRateLimited()).isTrue();
     }
 
     @Test
@@ -202,7 +257,7 @@ class GatewayProxyIntegrationTest {
                         .withStatus(200)
                         .withBody("{\"id\":456}")));
 
-        mockMvc.perform(get("/gateway/{orgSlug}/{serviceSlug}/v1/transactions/456", ORG_SLUG, SERVICE_SLUG)
+        mockMvc.perform(get("/gateway/{orgSlug}/{serviceSlug}/v1/transactions/456", orgSlug, SERVICE_SLUG)
                         .header("X-Api-Key", apiKey))
                 .andExpect(status().isOk())
                 .andExpect(content().json("{\"id\":456}"));
@@ -401,5 +456,19 @@ class GatewayProxyIntegrationTest {
         int start = responseBody.indexOf(keyField) + keyField.length();
         int end = responseBody.indexOf('"', start);
         return responseBody.substring(start, end);
+    }
+
+    private long countLogsForOrganization() {
+        return usageLogRepository.count(UsageLogSpecification.forOrganization(organizationId));
+    }
+
+    private UsageLog findLogByRequestId(String requestId) {
+        return usageLogRepository.findAll(
+                        UsageLogSpecification.forOrganization(organizationId)
+                                .and(UsageLogSpecification.withGeneralSearch(requestId))
+                ).stream()
+                .filter(log -> requestId.equals(log.getRequestId()))
+                .findFirst()
+                .orElseThrow();
     }
 }
