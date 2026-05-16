@@ -13,6 +13,7 @@ import com.ga.gatekeeper.model.ApiKeyStatus;
 import com.ga.gatekeeper.model.ApiService;
 import com.ga.gatekeeper.model.ApiServiceStatus;
 import com.ga.gatekeeper.model.Organization;
+import com.ga.gatekeeper.model.PermissionCodes;
 import com.ga.gatekeeper.model.User;
 import com.ga.gatekeeper.repository.ApiConsumerRepository;
 import com.ga.gatekeeper.repository.ApiKeyRepository;
@@ -152,6 +153,7 @@ class ApiKeyServiceTest {
         assertThat(saved.getApiConsumer()).isSameAs(apiConsumer);
         assertThat(saved.getCreatedByUser()).isSameAs(user);
         assertThat(issued.apiKey()).isSameAs(saved);
+        verify(orgAuthorizationService).requireOrgPermission(organizationId, PermissionCodes.ORG_API_KEYS_CREATE);
     }
 
     @Test
@@ -312,6 +314,7 @@ class ApiKeyServiceTest {
 
         assertThat(revoked.getStatus()).isEqualTo(ApiKeyStatus.REVOKED);
         verify(apiKeyRepository).save(apiKey);
+        verify(orgAuthorizationService).requireOrgPermission(organizationId, PermissionCodes.ORG_API_KEYS_REVOKE);
     }
 
     @Test
@@ -421,7 +424,7 @@ class ApiKeyServiceTest {
         );
 
         assertThat(result.items()).containsExactly(response);
-        verify(orgAuthorizationService).requireActiveMember(organizationId);
+        verify(orgAuthorizationService).requireOrgPermission(organizationId, PermissionCodes.ORG_API_KEYS_VIEW);
     }
 
     private void stubMutableService() {

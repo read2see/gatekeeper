@@ -8,6 +8,7 @@ import com.ga.gatekeeper.exception.OrganizationNotFoundException;
 import com.ga.gatekeeper.model.ApiConsumer;
 import com.ga.gatekeeper.model.ApiConsumerStatus;
 import com.ga.gatekeeper.model.ApiConsumerType;
+import com.ga.gatekeeper.model.PermissionCodes;
 import com.ga.gatekeeper.model.Organization;
 import com.ga.gatekeeper.repository.ApiConsumerRepository;
 import com.ga.gatekeeper.repository.OrganizationRepository;
@@ -103,7 +104,7 @@ class ApiConsumerServiceTest {
         assertThat(saved.getType()).isEqualTo(ApiConsumerType.INTERNAL);
         assertThat(saved.getStatus()).isEqualTo(ApiConsumerStatus.ACTIVE);
         assertThat(created).isSameAs(saved);
-        verify(orgAuthorizationService).requireOrgDeveloperOrOwner(organizationId);
+        verify(orgAuthorizationService).requireOrgPermission(organizationId, PermissionCodes.ORG_API_CONSUMERS_CREATE);
     }
 
     @Test
@@ -144,7 +145,7 @@ class ApiConsumerServiceTest {
         );
 
         assertThat(result.items()).containsExactly(summary);
-        verify(orgAuthorizationService).requireActiveMember(organizationId);
+        verify(orgAuthorizationService).requireOrgPermission(organizationId, PermissionCodes.ORG_API_CONSUMERS_VIEW);
     }
 
     @Test
@@ -156,7 +157,7 @@ class ApiConsumerServiceTest {
         ApiConsumer result = apiConsumerService.get(organizationId, consumerId);
 
         assertThat(result).isSameAs(apiConsumer);
-        verify(orgAuthorizationService).requireActiveMember(organizationId);
+        verify(orgAuthorizationService).requireOrgPermission(organizationId, PermissionCodes.ORG_API_CONSUMERS_VIEW);
     }
 
     @Test
@@ -196,7 +197,7 @@ class ApiConsumerServiceTest {
 
         assertThat(updated.getName()).isEqualTo("Partner Portal");
         assertThat(updated.getType()).isEqualTo(ApiConsumerType.PARTNER);
-        verify(orgAuthorizationService).requireOrgDeveloperOrOwner(organizationId);
+        verify(orgAuthorizationService).requireOrgPermission(organizationId, PermissionCodes.ORG_API_CONSUMERS_UPDATE);
     }
 
     @Test
@@ -208,6 +209,7 @@ class ApiConsumerServiceTest {
 
         apiConsumerService.updateStatus(organizationId, consumerId, ApiConsumerStatus.SUSPENDED);
         assertThat(apiConsumer.getStatus()).isEqualTo(ApiConsumerStatus.SUSPENDED);
+        verify(orgAuthorizationService).requireOrgPermission(organizationId, PermissionCodes.ORG_API_CONSUMERS_UPDATE);
 
         apiConsumerService.updateStatus(organizationId, consumerId, ApiConsumerStatus.ACTIVE);
         assertThat(apiConsumer.getStatus()).isEqualTo(ApiConsumerStatus.ACTIVE);
@@ -223,6 +225,7 @@ class ApiConsumerServiceTest {
         ApiConsumer deleted = apiConsumerService.delete(organizationId, consumerId);
 
         assertThat(deleted.getStatus()).isEqualTo(ApiConsumerStatus.ARCHIVED);
+        verify(orgAuthorizationService).requireOrgPermission(organizationId, PermissionCodes.ORG_API_CONSUMERS_DEACTIVATE);
     }
 
     @Test
