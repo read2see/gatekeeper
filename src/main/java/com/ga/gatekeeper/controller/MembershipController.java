@@ -1,17 +1,26 @@
 package com.ga.gatekeeper.controller;
 
 import com.ga.gatekeeper.dto.mapper.MembershipMapper;
+import com.ga.gatekeeper.dto.request.membership.CreateMembershipRequest;
+import com.ga.gatekeeper.dto.request.membership.UpdateMembershipRoleRequest;
 import com.ga.gatekeeper.dto.response.ApiResponse;
 import com.ga.gatekeeper.dto.response.ListResponse;
 import com.ga.gatekeeper.dto.response.organization.MembershipResponse;
 import com.ga.gatekeeper.model.MembershipStatus;
 import com.ga.gatekeeper.service.MembershipService;
 import com.ga.gatekeeper.util.Responses;
+import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
@@ -50,5 +59,40 @@ public class MembershipController {
             @PathVariable UUID membershipId
     ) {
         return membershipMapper.toMembershipResponse(membershipService.get(organizationId, membershipId));
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public MembershipResponse add(
+            @PathVariable UUID organizationId,
+            @Valid @RequestBody CreateMembershipRequest request
+    ) {
+        return membershipMapper.toMembershipResponse(membershipService.add(
+                organizationId,
+                request.userId(),
+                request.email(),
+                request.roleCode()
+        ));
+    }
+
+    @DeleteMapping("/{membershipId}")
+    public MembershipResponse remove(
+            @PathVariable UUID organizationId,
+            @PathVariable UUID membershipId
+    ) {
+        return membershipMapper.toMembershipResponse(membershipService.remove(organizationId, membershipId));
+    }
+
+    @PatchMapping("/{membershipId}/role")
+    public MembershipResponse updateRole(
+            @PathVariable UUID organizationId,
+            @PathVariable UUID membershipId,
+            @Valid @RequestBody UpdateMembershipRoleRequest request
+    ) {
+        return membershipMapper.toMembershipResponse(membershipService.updateRole(
+                organizationId,
+                membershipId,
+                request.roleCode()
+        ));
     }
 }
