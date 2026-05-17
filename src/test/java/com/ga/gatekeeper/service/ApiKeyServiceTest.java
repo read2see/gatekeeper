@@ -5,6 +5,7 @@ import com.ga.gatekeeper.dto.response.apikey.ApiKeyResponse;
 import com.ga.gatekeeper.exception.ApiConsumerNotFoundException;
 import com.ga.gatekeeper.exception.InvalidApiKeyException;
 import com.ga.gatekeeper.exception.InvalidApiKeyStatusTransitionException;
+import com.ga.gatekeeper.exception.OrganizationAccessDeniedException;
 import com.ga.gatekeeper.model.ApiConsumer;
 import com.ga.gatekeeper.model.ApiConsumerStatus;
 import com.ga.gatekeeper.model.ApiConsumerType;
@@ -41,6 +42,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -154,6 +157,32 @@ class ApiKeyServiceTest {
         assertThat(saved.getCreatedByUser()).isSameAs(user);
         assertThat(issued.apiKey()).isSameAs(saved);
         verify(orgAuthorizationService).requireOrgPermission(organizationId, PermissionCodes.ORG_API_KEYS_CREATE);
+        verify(orgAuthorizationService).requireOrgPermission(organizationId, PermissionCodes.ORG_API_KEYS_SCOPES_MANAGE);
+    }
+
+    @Test
+    @DisplayName("Should reject create when scopes.manage permission is missing")
+    void shouldRejectCreateWhenScopesManagePermissionMissing() {
+        doNothing()
+                .when(orgAuthorizationService)
+                .requireOrgPermission(organizationId, PermissionCodes.ORG_API_KEYS_CREATE);
+        doThrow(new OrganizationAccessDeniedException())
+                .when(orgAuthorizationService)
+                .requireOrgPermission(organizationId, PermissionCodes.ORG_API_KEYS_SCOPES_MANAGE);
+
+        assertThatThrownBy(() -> apiKeyService.create(
+                organizationId,
+                serviceId,
+                consumerId,
+                "Key",
+                List.of("transactions.read"),
+                null
+        ))
+                .isInstanceOf(OrganizationAccessDeniedException.class);
+
+        verify(orgAuthorizationService).requireOrgPermission(organizationId, PermissionCodes.ORG_API_KEYS_CREATE);
+        verify(orgAuthorizationService).requireOrgPermission(organizationId, PermissionCodes.ORG_API_KEYS_SCOPES_MANAGE);
+        verify(apiKeyRepository, never()).save(any(ApiKey.class));
     }
 
     @Test
