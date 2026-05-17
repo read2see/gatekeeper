@@ -76,6 +76,7 @@ public class ApiKeyService {
             LocalDateTime expiresAt
     ) {
         orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_API_KEYS_CREATE);
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_API_KEYS_SCOPES_MANAGE);
         User createdBy = orgAuthorizationService.requireCurrentUser();
         ApiService apiService = requireMutableService(organizationId, serviceId);
         ApiConsumer apiConsumer = requireActiveConsumer(organizationId, consumerId);
