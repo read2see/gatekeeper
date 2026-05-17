@@ -2,13 +2,23 @@ package com.ga.gatekeeper.controller;
 
 import com.ga.gatekeeper.dto.response.ApiResponse;
 import com.ga.gatekeeper.dto.response.ListResponse;
+import com.ga.gatekeeper.dto.response.admin.OrganizationSupportInspectionResponse;
+import com.ga.gatekeeper.dto.response.admin.UserAdminResponse;
+import com.ga.gatekeeper.dto.response.admin.UserSupportInspectionResponse;
 import com.ga.gatekeeper.dto.response.organization.OrganizationAdminResponse;
 import com.ga.gatekeeper.model.OrganizationStatus;
+import com.ga.gatekeeper.model.User;
+import com.ga.gatekeeper.service.OrgAuthorizationService;
 import com.ga.gatekeeper.service.OrganizationService;
+import com.ga.gatekeeper.service.SupportInspectionService;
+import com.ga.gatekeeper.service.UserAdminService;
 import com.ga.gatekeeper.util.Responses;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -21,9 +31,20 @@ import java.util.UUID;
 public class AdminController {
 
     private final OrganizationService organizationService;
+    private final UserAdminService userAdminService;
+    private final SupportInspectionService supportInspectionService;
+    private final OrgAuthorizationService orgAuthorizationService;
 
-    public AdminController(OrganizationService organizationService) {
+    public AdminController(
+            OrganizationService organizationService,
+            UserAdminService userAdminService,
+            SupportInspectionService supportInspectionService,
+            OrgAuthorizationService orgAuthorizationService
+    ) {
         this.organizationService = organizationService;
+        this.userAdminService = userAdminService;
+        this.supportInspectionService = supportInspectionService;
+        this.orgAuthorizationService = orgAuthorizationService;
     }
 
     @GetMapping("/health")
@@ -45,5 +66,68 @@ public class AdminController {
         return Responses.ok(organizationService.listAllForAdmin(
                 pageable, id, name, slug, status, search
         ));
+    }
+
+    @GetMapping("/users")
+    @PreAuthorize("@permissionService.hasPlatformPermission(authentication, 'platform.users.view')")
+    public ApiResponse<ListResponse<UserAdminResponse>> listUsers(
+            @RequestParam(required = false) UUID id,
+            @RequestParam(required = false) String email,
+            @RequestParam(required = false) String fullName,
+            @RequestParam(required = false) Boolean active,
+            @RequestParam(required = false) Boolean emailVerified,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false, defaultValue = "false") boolean includeDeleted,
+            Pageable pageable
+    ) {
+        return Responses.ok(userAdminService.listAllForAdmin(
+                pageable, id, email, fullName, active, emailVerified, includeDeleted, search
+        ));
+    }
+
+    @PostMapping("/users/{userId}/suspend")
+    @PreAuthorize("@permissionService.hasPlatformPermission(authentication, 'platform.users.suspend')")
+    public ApiResponse<UserAdminResponse> suspendUser(@PathVariable UUID userId) {
+        User actor = orgAuthorizationService.requireCurrentUser();
+        return Responses.ok(userAdminService.suspend(userId, actor.getId()));
+    }
+
+    @PostMapping("/users/{userId}/reactivate")
+    @PreAuthorize("@permissionService.hasPlatformPermission(authentication, 'platform.users.suspend')")
+    public ApiResponse<UserAdminResponse> reactivateUser(@PathVariable UUID userId) {
+        return Responses.ok(userAdminService.reactivate(userId));
+    }
+
+    @DeleteMapping("/users/{userId}")
+    @PreAuthorize("@permissionService.hasPlatformPermission(authentication, 'platform.users.suspend')")
+    public ApiResponse<UserAdminResponse> deleteUser(@PathVariable UUID userId) {
+        User actor = orgAuthorizationService.requireCurrentUser();
+        return Responses.ok(userAdminService.softDelete(userId, actor.getId()));
+    }
+
+    @PostMapping("/organizations/{organizationId}/suspend")
+    @PreAuthorize("@permissionService.hasPlatformPermission(authentication, 'platform.organizations.suspend')")
+    public ApiResponse<OrganizationAdminResponse> suspendOrganization(@PathVariable UUID organizationId) {
+        return Responses.ok(organizationService.suspend(organizationId));
+    }
+
+    @PostMapping("/organizations/{organizationId}/reactivate")
+    @PreAuthorize("@permissionService.hasPlatformPermission(authentication, 'platform.organizations.suspend')")
+    public ApiResponse<OrganizationAdminResponse> reactivateOrganization(@PathVariable UUID organizationId) {
+        return Responses.ok(organizationService.reactivate(organizationId));
+    }
+
+    @GetMapping("/support/users/{userId}")
+    @PreAuthorize("@permissionService.hasPlatformPermission(authentication, 'platform.support.inspect')")
+    public ApiResponse<UserSupportInspectionResponse> inspectUser(@PathVariable UUID userId) {
+        return Responses.ok(supportInspectionService.inspectUser(userId));
+    }
+
+    @GetMapping("/support/organizations/{organizationId}")
+    @PreAuthorize("@permissionService.hasPlatformPermission(authentication, 'platform.support.inspect')")
+    public ApiResponse<OrganizationSupportInspectionResponse> inspectOrganization(
+            @PathVariable UUID organizationId
+    ) {
+        return Responses.ok(supportInspectionService.inspectOrganization(organizationId));
     }
 }
