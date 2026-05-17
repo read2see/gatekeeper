@@ -16,4 +16,6 @@ public interface ApiKeyRepository extends JpaRepository<ApiKey, UUID>, JpaSpecif
 
     @EntityGraph(attributePaths = "apiConsumer")
     List<ApiKey> findByKeyPrefixAndStatus(String keyPrefix, ApiKeyStatus status);
+
+    long countByOrganizationId(UUID organizationId);
 }

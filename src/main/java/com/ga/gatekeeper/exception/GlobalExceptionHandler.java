@@ -31,6 +31,8 @@ public class GlobalExceptionHandler {
     private static final String API_CONSUMER_NOT_FOUND_MESSAGE = "API consumer not found";
     private static final String RATE_LIMIT_POLICY_NOT_FOUND_MESSAGE = "Rate limit policy not found";
     private static final String USAGE_LOG_NOT_FOUND_MESSAGE = "Usage log not found";
+    private static final String USER_NOT_FOUND_MESSAGE = "User not found";
+    private static final String SELF_SUSPENSION_FORBIDDEN_MESSAGE = "You cannot suspend or delete your own account";
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(
@@ -174,6 +176,34 @@ public class GlobalExceptionHandler {
                 request.getRequestURI()
         );
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+    }
+
+    @ExceptionHandler(UserNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleUserNotFound(
+            UserNotFoundException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.NOT_FOUND.value(),
+                HttpStatus.NOT_FOUND.getReasonPhrase(),
+                USER_NOT_FOUND_MESSAGE,
+                request.getRequestURI()
+        );
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+    }
+
+    @ExceptionHandler(SelfSuspensionForbiddenException.class)
+    public ResponseEntity<ErrorResponse> handleSelfSuspensionForbidden(
+            SelfSuspensionForbiddenException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                SELF_SUSPENSION_FORBIDDEN_MESSAGE,
+                request.getRequestURI()
+        );
+        return ResponseEntity.badRequest().body(body);
     }
 
     @ExceptionHandler(MembershipNotFoundException.class)

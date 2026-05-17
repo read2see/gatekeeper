@@ -43,6 +43,9 @@ public class User {
     @Column(nullable = false)
     private boolean emailVerified = false;
 
+    @Column
+    private LocalDateTime deletedAt;
+
     @CreationTimestamp
     private LocalDateTime createdAt;
 

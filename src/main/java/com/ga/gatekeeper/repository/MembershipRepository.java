@@ -54,4 +54,14 @@ public interface MembershipRepository extends JpaRepository<Membership, UUID>, J
             @Param("membershipId") UUID membershipId,
             @Param("organizationId") UUID organizationId
     );
+
+    @Query("""
+                SELECT membership FROM Membership membership
+                JOIN FETCH membership.organization
+                JOIN FETCH membership.role
+                WHERE membership.user.id = :userId
+            """)
+    List<Membership> findByUserId(@Param("userId") UUID userId);
+
+    long countByOrganizationIdAndStatusNot(UUID organizationId, MembershipStatus status);
 }

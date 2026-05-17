@@ -1,5 +1,6 @@
 package com.ga.gatekeeper.model;
 
 public enum OrganizationStatus {
-    ACTIVE
+    ACTIVE,
+    SUSPENDED
 }

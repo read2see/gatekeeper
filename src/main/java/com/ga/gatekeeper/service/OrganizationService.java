@@ -169,6 +169,35 @@ public class OrganizationService {
         return new OrganizationWithRole(organization, membership.getRole().getCode());
     }
 
+    @Transactional
+    public OrganizationAdminResponse suspend(UUID organizationId) {
+        Organization organization = requireOrganization(organizationId);
+        if (organization.getStatus() == OrganizationStatus.SUSPENDED) {
+            return organizationMapper.toOrganizationAdminResponse(organization);
+        }
+
+        organization.setStatus(OrganizationStatus.SUSPENDED);
+        organization = organizationRepository.save(organization);
+        return organizationMapper.toOrganizationAdminResponse(organization);
+    }
+
+    @Transactional
+    public OrganizationAdminResponse reactivate(UUID organizationId) {
+        Organization organization = requireOrganization(organizationId);
+        if (organization.getStatus() == OrganizationStatus.ACTIVE) {
+            return organizationMapper.toOrganizationAdminResponse(organization);
+        }
+
+        organization.setStatus(OrganizationStatus.ACTIVE);
+        organization = organizationRepository.save(organization);
+        return organizationMapper.toOrganizationAdminResponse(organization);
+    }
+
+    private Organization requireOrganization(UUID organizationId) {
+        return organizationRepository.findById(organizationId)
+                .orElseThrow(OrganizationNotFoundException::new);
+    }
+
     private String resolveSlugForCreate(String name, String providedSlug) {
         if (providedSlug != null && !providedSlug.isBlank()) {
             String normalizedSlug = SlugUtils.toSlug(providedSlug);

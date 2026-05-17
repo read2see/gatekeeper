@@ -10,4 +10,6 @@ import java.util.UUID;
 public interface ApiConsumerRepository extends JpaRepository<ApiConsumer, UUID>, JpaSpecificationExecutor<ApiConsumer> {
 
     Optional<ApiConsumer> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
+    long countByOrganizationId(UUID organizationId);
 }

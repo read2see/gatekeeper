@@ -16,4 +16,6 @@ public interface ApiServiceRepository extends JpaRepository<ApiService, UUID>, J
     boolean existsByOrganizationIdAndSlug(UUID organizationId, String slug);
 
     boolean existsByOrganizationIdAndSlugAndIdNot(UUID organizationId, String slug, UUID id);
+
+    long countByOrganizationId(UUID organizationId);
 }

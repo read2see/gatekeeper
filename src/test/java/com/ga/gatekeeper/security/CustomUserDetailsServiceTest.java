@@ -16,6 +16,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -79,6 +80,29 @@ class CustomUserDetailsServiceTest {
         assertThatThrownBy(() -> customUserDetailsService.loadUserByUsername("missing@example.com"))
                 .isInstanceOf(UsernameNotFoundException.class)
                 .hasMessage("User not found: missing@example.com");
+    }
+
+    @Test
+    @DisplayName("Should throw when user is soft-deleted")
+    void shouldThrowWhenUserIsSoftDeleted() {
+        User user = buildUser("deleted@example.com");
+        user.setDeletedAt(LocalDateTime.now());
+        when(userRepository.findByEmail("deleted@example.com")).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> customUserDetailsService.loadUserByUsername("deleted@example.com"))
+                .isInstanceOf(UsernameNotFoundException.class)
+                .hasMessage("User not found: deleted@example.com");
+    }
+
+    @Test
+    @DisplayName("Should report disabled when user is soft-deleted")
+    void shouldReportDisabledWhenUserIsSoftDeleted() {
+        User user = buildUser("deleted@example.com");
+        user.setDeletedAt(LocalDateTime.now());
+
+        GatekeeperUserDetails userDetails = new GatekeeperUserDetails(user, List.of());
+
+        assertThat(userDetails.isEnabled()).isFalse();
     }
 
     private User buildUser(String email) {

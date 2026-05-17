@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
@@ -150,6 +151,338 @@ class AdminControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items", hasSize(1)))
                 .andExpect(jsonPath("$.data.items[0].slug").value("searchable-corp"));
+    }
+
+    @Test
+    @DisplayName("Should return 403 when non-platform user tries new admin user endpoints")
+    void shouldRejectNonPlatformUserFromUserAdminEndpoints() throws Exception {
+        Cookie authCookie = loginRegisteredUser("regular-user-admin-ops@example.com", false);
+        User targetUser = registerVerifiedUser("target-user@example.com", "Target User");
+        Organization organization = createOrganization("Suspend Target Org", "suspend-target-org");
+
+        mockMvc.perform(get("/api/admin/users").cookie(authCookie))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/admin/users/{userId}/suspend", targetUser.getId()).cookie(authCookie))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(delete("/api/admin/users/{userId}", targetUser.getId()).cookie(authCookie))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/admin/support/users/{userId}", targetUser.getId()).cookie(authCookie))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/admin/organizations/{organizationId}/suspend", organization.getId())
+                        .cookie(authCookie))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Should allow platform staff to list users and inspect support records")
+    void shouldAllowPlatformStaffToViewUsersAndInspectSupport() throws Exception {
+        Cookie staffCookie = loginRegisteredUserWithPlatformStaff("platform-staff-users@example.com");
+        User targetUser = registerVerifiedUser("staff-inspect-target@example.com", "Staff Inspect Target");
+
+        mockMvc.perform(get("/api/admin/users").cookie(staffCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data.items").isArray());
+
+        mockMvc.perform(get("/api/admin/support/users/{userId}", targetUser.getId()).cookie(staffCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(targetUser.getId().toString()))
+                .andExpect(jsonPath("$.data.masked_email").value("s***@example.com"));
+    }
+
+    @Test
+    @DisplayName("Should return 403 when platform staff tries suspend, delete, or org suspend")
+    void shouldRejectPlatformStaffFromSuspendOperations() throws Exception {
+        Cookie staffCookie = loginRegisteredUserWithPlatformStaff("platform-staff-suspend@example.com");
+        User targetUser = registerVerifiedUser("staff-suspend-target@example.com", "Staff Suspend Target");
+        Organization organization = createOrganization("Staff Suspend Org", "staff-suspend-org");
+
+        mockMvc.perform(post("/api/admin/users/{userId}/suspend", targetUser.getId()).cookie(staffCookie))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/admin/users/{userId}/reactivate", targetUser.getId()).cookie(staffCookie))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(delete("/api/admin/users/{userId}", targetUser.getId()).cookie(staffCookie))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/admin/organizations/{organizationId}/suspend", organization.getId())
+                        .cookie(staffCookie))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Should suspend and reactivate user for platform admin")
+    void shouldSuspendAndReactivateUserForPlatformAdmin() throws Exception {
+        Cookie adminCookie = loginRegisteredUser("platform-admin-user-ops@example.com", true);
+        User targetUser = registerVerifiedUser("suspend-target@example.com", "Suspend Target");
+
+        mockMvc.perform(post("/api/admin/users/{userId}/suspend", targetUser.getId()).cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.active").value(false))
+                .andExpect(jsonPath("$.data.masked_email").value("s***@example.com"));
+
+        mockMvc.perform(post("/api/admin/users/{userId}/reactivate", targetUser.getId()).cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.active").value(true));
+    }
+
+    @Test
+    @DisplayName("Should return 400 when platform admin tries to suspend or delete self")
+    void shouldRejectSelfSuspendAndSelfDelete() throws Exception {
+        Cookie adminCookie = loginRegisteredUser("platform-admin-self-guard@example.com", true);
+        User adminUser = userRepository.findByEmail("platform-admin-self-guard@example.com").orElseThrow();
+
+        mockMvc.perform(post("/api/admin/users/{userId}/suspend", adminUser.getId()).cookie(adminCookie))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("You cannot suspend or delete your own account"));
+
+        mockMvc.perform(delete("/api/admin/users/{userId}", adminUser.getId()).cookie(adminCookie))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("You cannot suspend or delete your own account"));
+    }
+
+    @Test
+    @DisplayName("Should soft delete user and block subsequent login")
+    void shouldSoftDeleteUserAndBlockLogin() throws Exception {
+        Cookie adminCookie = loginRegisteredUser("platform-admin-delete@example.com", true);
+        User targetUser = registerVerifiedUser("delete-target@example.com", "Delete Target");
+
+        mockMvc.perform(delete("/api/admin/users/{userId}", targetUser.getId()).cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.active").value(false))
+                .andExpect(jsonPath("$.data.deleted_at").value(notNullValue()));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "delete-target@example.com",
+                                  "password": "password123"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+    }
+
+    @Test
+    @DisplayName("Should return 200 when deleting an already soft-deleted user")
+    void shouldIdempotentlySoftDeleteUser() throws Exception {
+        Cookie adminCookie = loginRegisteredUser("platform-admin-idempotent-delete@example.com", true);
+        User targetUser = registerVerifiedUser("idempotent-delete@example.com", "Idempotent Delete Target");
+
+        mockMvc.perform(delete("/api/admin/users/{userId}", targetUser.getId()).cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.deleted_at").value(notNullValue()));
+
+        mockMvc.perform(delete("/api/admin/users/{userId}", targetUser.getId()).cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.deleted_at").value(notNullValue()))
+                .andExpect(jsonPath("$.data.active").value(false));
+    }
+
+    @Test
+    @DisplayName("Should idempotently suspend and reactivate users")
+    void shouldIdempotentlySuspendAndReactivateUser() throws Exception {
+        Cookie adminCookie = loginRegisteredUser("platform-admin-idempotent-user@example.com", true);
+        User targetUser = registerVerifiedUser("idempotent-user@example.com", "Idempotent User");
+
+        mockMvc.perform(post("/api/admin/users/{userId}/suspend", targetUser.getId()).cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.active").value(false));
+
+        mockMvc.perform(post("/api/admin/users/{userId}/suspend", targetUser.getId()).cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.active").value(false));
+
+        mockMvc.perform(post("/api/admin/users/{userId}/reactivate", targetUser.getId()).cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.active").value(true));
+
+        mockMvc.perform(post("/api/admin/users/{userId}/reactivate", targetUser.getId()).cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.active").value(true));
+    }
+
+    @Test
+    @DisplayName("Should suspend and reactivate organization for platform admin")
+    void shouldSuspendAndReactivateOrganizationForPlatformAdmin() throws Exception {
+        Cookie adminCookie = loginRegisteredUser("platform-admin-org-ops@example.com", true);
+        Organization organization = createOrganization("Org Suspend Target", "org-suspend-target");
+
+        mockMvc.perform(post("/api/admin/organizations/{organizationId}/suspend", organization.getId())
+                        .cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("SUSPENDED"));
+
+        mockMvc.perform(post("/api/admin/organizations/{organizationId}/reactivate", organization.getId())
+                        .cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"));
+    }
+
+    @Test
+    @DisplayName("Should idempotently suspend and reactivate organizations")
+    void shouldIdempotentlySuspendAndReactivateOrganization() throws Exception {
+        Cookie adminCookie = loginRegisteredUser("platform-admin-idempotent-org@example.com", true);
+        Organization organization = createOrganization("Org Idempotent Target", "org-idempotent-target");
+
+        mockMvc.perform(post("/api/admin/organizations/{organizationId}/suspend", organization.getId())
+                        .cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("SUSPENDED"));
+
+        mockMvc.perform(post("/api/admin/organizations/{organizationId}/suspend", organization.getId())
+                        .cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("SUSPENDED"));
+
+        mockMvc.perform(post("/api/admin/organizations/{organizationId}/reactivate", organization.getId())
+                        .cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"));
+
+        mockMvc.perform(post("/api/admin/organizations/{organizationId}/reactivate", organization.getId())
+                        .cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"));
+    }
+
+    @Test
+    @DisplayName("Should filter user list by email, active status, and search")
+    void shouldFilterUserList() throws Exception {
+        Cookie adminCookie = loginRegisteredUser("platform-admin-user-filter@example.com", true);
+        registerVerifiedUser("filter-alpha@example.com", "Filter Alpha User");
+        User inactiveUser = registerVerifiedUser("filter-beta@example.com", "Filter Beta User");
+        inactiveUser.setActive(false);
+        userRepository.save(inactiveUser);
+
+        mockMvc.perform(get("/api/admin/users")
+                        .param("email", "filter-alpha")
+                        .cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items", hasSize(1)))
+                .andExpect(jsonPath("$.data.items[0].masked_email").value("f***@example.com"));
+
+        mockMvc.perform(get("/api/admin/users")
+                        .param("active", "false")
+                        .param("full_name", "Filter Beta")
+                        .cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items", hasSize(1)))
+                .andExpect(jsonPath("$.data.items[0].active").value(false));
+
+        mockMvc.perform(get("/api/admin/users")
+                        .param("search", "Filter Alpha")
+                        .cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items", hasSize(1)))
+                .andExpect(jsonPath("$.data.items[0].full_name").value("Filter Alpha User"));
+    }
+
+    @Test
+    @DisplayName("Should paginate user list")
+    void shouldPaginateUserList() throws Exception {
+        Cookie adminCookie = loginRegisteredUser("platform-admin-user-page@example.com", true);
+        registerVerifiedUser("page-user-one@example.com", "Page User One");
+        registerVerifiedUser("page-user-two@example.com", "Page User Two");
+        registerVerifiedUser("page-user-three@example.com", "Page User Three");
+
+        mockMvc.perform(get("/api/admin/users")
+                        .param("search", "page-user")
+                        .param("size", "2")
+                        .param("page", "0")
+                        .cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items", hasSize(2)))
+                .andExpect(jsonPath("$.data.meta.total").value(3))
+                .andExpect(jsonPath("$.data.meta.current_page").value(1));
+    }
+
+    @Test
+    @DisplayName("Should exclude soft-deleted users by default and include them when requested")
+    void shouldRespectIncludeDeletedFilterOnUserList() throws Exception {
+        Cookie adminCookie = loginRegisteredUser("platform-admin-deleted-filter@example.com", true);
+        User deletedUser = registerVerifiedUser("list-deleted-user@example.com", "List Deleted User");
+        registerVerifiedUser("list-active-user@example.com", "List Active User");
+
+        mockMvc.perform(delete("/api/admin/users/{userId}", deletedUser.getId()).cookie(adminCookie))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/admin/users")
+                        .param("email", "list-active-user@example.com")
+                        .cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items", hasSize(1)))
+                .andExpect(jsonPath("$.data.items[0].full_name").value("List Active User"))
+                .andExpect(jsonPath("$.data.items[0].deleted_at").doesNotExist());
+
+        mockMvc.perform(get("/api/admin/users")
+                        .param("email", "list-")
+                        .param("includeDeleted", "true")
+                        .cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items", hasSize(2)));
+    }
+
+    @Test
+    @DisplayName("Should mask emails in support inspect responses and omit sensitive fields")
+    void shouldMaskEmailsInSupportInspectResponses() throws Exception {
+        Cookie adminCookie = loginRegisteredUser("platform-admin-support@example.com", true);
+        User targetUser = registerVerifiedUser("support-inspect@example.com", "Support Inspect User");
+        Organization organization = createOrganization("Support Inspect Org", "support-inspect-org");
+
+        mockMvc.perform(get("/api/admin/support/users/{userId}", targetUser.getId()).cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.masked_email").value("s***@example.com"))
+                .andExpect(jsonPath("$.data.email").doesNotExist())
+                .andExpect(jsonPath("$.data.password").doesNotExist())
+                .andExpect(jsonPath("$.data.deleted_at").doesNotExist());
+
+        mockMvc.perform(get("/api/admin/support/organizations/{organizationId}", organization.getId())
+                        .cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(organization.getId().toString()))
+                .andExpect(jsonPath("$.data.members").isArray());
+    }
+
+    @Test
+    @DisplayName("Should expose deletedAt when inspecting a soft-deleted user")
+    void shouldExposeDeletedAtOnSupportInspectForDeletedUser() throws Exception {
+        Cookie adminCookie = loginRegisteredUser("platform-admin-deleted-inspect@example.com", true);
+        User targetUser = registerVerifiedUser("deleted-inspect@example.com", "Deleted Inspect User");
+
+        mockMvc.perform(delete("/api/admin/users/{userId}", targetUser.getId()).cookie(adminCookie))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/admin/support/users/{userId}", targetUser.getId()).cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.deleted_at").value(notNullValue()))
+                .andExpect(jsonPath("$.data.active").value(false))
+                .andExpect(jsonPath("$.data.masked_email").value("d***@example.com"));
+    }
+
+    private User registerVerifiedUser(String email, String fullName) throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "%s",
+                                  "password": "password123",
+                                  "full_name": "%s"
+                                }
+                                """.formatted(email, fullName)))
+                .andExpect(status().isCreated());
+
+        User user = userRepository.findByEmail(email).orElseThrow();
+        user.setEmailVerified(true);
+        return userRepository.save(user);
     }
 
     private Cookie loginRegisteredUser(String email, boolean assignPlatformAdmin) throws Exception {
