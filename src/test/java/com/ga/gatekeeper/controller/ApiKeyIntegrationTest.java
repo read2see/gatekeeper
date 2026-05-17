@@ -3,10 +3,17 @@ package com.ga.gatekeeper.controller;
 import com.ga.gatekeeper.model.Membership;
 import com.ga.gatekeeper.model.MembershipStatus;
 import com.ga.gatekeeper.model.Organization;
+import com.ga.gatekeeper.model.Permission;
+import com.ga.gatekeeper.model.PermissionCodes;
 import com.ga.gatekeeper.model.Role;
+import com.ga.gatekeeper.model.RolePermission;
+import com.ga.gatekeeper.model.RolePermissionId;
+import com.ga.gatekeeper.model.ScopeType;
 import com.ga.gatekeeper.model.User;
 import com.ga.gatekeeper.repository.MembershipRepository;
 import com.ga.gatekeeper.repository.OrganizationRepository;
+import com.ga.gatekeeper.repository.PermissionRepository;
+import com.ga.gatekeeper.repository.RolePermissionRepository;
 import com.ga.gatekeeper.repository.RoleRepository;
 import com.ga.gatekeeper.repository.UserRepository;
 import com.ga.gatekeeper.security.JwtUtils;
@@ -55,6 +62,12 @@ class ApiKeyIntegrationTest {
 
     @Autowired
     private MembershipRepository membershipRepository;
+
+    @Autowired
+    private PermissionRepository permissionRepository;
+
+    @Autowired
+    private RolePermissionRepository rolePermissionRepository;
 
     @Test
     @DisplayName("Should allow ORG_VIEWER to list and get API keys but deny mutations")
@@ -164,6 +177,60 @@ class ApiKeyIntegrationTest {
                         .cookie(developerCookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("REVOKED"));
+    }
+
+    @Test
+    @DisplayName("Should allow ORG_OWNER to create scoped API keys")
+    void shouldAllowOwnerToCreateScopedApiKey() throws Exception {
+        Cookie ownerCookie = loginUser("api-key-owner@example.com");
+        UUID organizationId = createOrganization(ownerCookie, "Api Key Owner Org", "api-key-owner-org");
+        UUID consumerId = createApiConsumer(ownerCookie, organizationId, "Owner Consumer", "INTERNAL");
+        UUID serviceId = createApiService(ownerCookie, organizationId, "Owner Service", "api-key-owner-service");
+
+        mockMvc.perform(post(
+                        "/api/organizations/{organizationId}/services/{serviceId}/api-keys",
+                        organizationId,
+                        serviceId)
+                        .cookie(ownerCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "consumer_id": "%s",
+                                  "name": "Owner Key",
+                                  "scopes": ["api.read", "api.write"]
+                                }
+                                """.formatted(consumerId)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.key").value(notNullValue()))
+                .andExpect(jsonPath("$.name").value("Owner Key"));
+    }
+
+    @Test
+    @DisplayName("Should deny API key create when role has create but not scopes.manage")
+    void shouldDenyCreateWhenRoleHasCreateButNotScopesManage() throws Exception {
+        Cookie ownerCookie = loginUser("api-key-creator-owner@example.com");
+        Cookie limitedCookie = loginUser("api-key-creator-only@example.com");
+        UUID organizationId = createOrganization(ownerCookie, "Api Key Creator Org", "api-key-creator-org");
+        Role customRole = createCustomOrgRole("API_KEY_CREATOR_ONLY", PermissionCodes.ORG_API_KEYS_CREATE);
+        addOrgMember("api-key-creator-only@example.com", organizationId, customRole.getCode());
+        UUID consumerId = createApiConsumer(ownerCookie, organizationId, "Creator Consumer", "INTERNAL");
+        UUID serviceId = createApiService(ownerCookie, organizationId, "Creator Service", "api-key-creator-service");
+
+        mockMvc.perform(post(
+                        "/api/organizations/{organizationId}/services/{serviceId}/api-keys",
+                        organizationId,
+                        serviceId)
+                        .cookie(limitedCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "consumer_id": "%s",
+                                  "name": "Blocked Key",
+                                  "scopes": ["api.read"]
+                                }
+                                """.formatted(consumerId)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
     }
 
     private Cookie loginUser(String email) throws Exception {
@@ -285,6 +352,28 @@ class ApiKeyIntegrationTest {
         membership.setRole(role);
         membership.setStatus(MembershipStatus.ACTIVE);
         membershipRepository.save(membership);
+    }
+
+    private Role createCustomOrgRole(String code, String... permissionCodes) {
+        Role role = new Role();
+        role.setCode(code);
+        role.setName("Custom " + code);
+        role.setScopeType(ScopeType.ORGANIZATION);
+        role.setSystemRole(false);
+        roleRepository.save(role);
+
+        for (String permissionCode : permissionCodes) {
+            Permission permission = permissionRepository.findByCode(permissionCode).orElseThrow();
+            RolePermission rolePermission = new RolePermission();
+            RolePermissionId id = new RolePermissionId();
+            id.setRoleId(role.getId());
+            id.setPermissionId(permission.getId());
+            rolePermission.setId(id);
+            rolePermission.setRole(role);
+            rolePermission.setPermission(permission);
+            rolePermissionRepository.save(rolePermission);
+        }
+        return role;
     }
 
     private static UUID extractIdFromResponse(String responseBody) {
