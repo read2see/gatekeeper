@@ -20,6 +20,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -109,6 +110,32 @@ class PermissionServiceTest {
         assertThat(permissionService.hasPlatformPermission(
                 authentication,
                 PermissionCodes.PLATFORM_ORGANIZATIONS_VIEW
+        )).isFalse();
+    }
+
+    @Test
+    @DisplayName("hasPlatformPermission returns false for soft-deleted user")
+    void hasPlatformPermissionDeniesSoftDeletedUser() {
+        activeUser.setDeletedAt(LocalDateTime.now());
+        when(userRepository.findByEmail(activeUser.getEmail())).thenReturn(Optional.of(activeUser));
+
+        assertThat(permissionService.hasPlatformPermission(
+                authentication,
+                PermissionCodes.PLATFORM_ORGANIZATIONS_VIEW
+        )).isFalse();
+    }
+
+    @Test
+    @DisplayName("hasOrgPermission returns false for soft-deleted user")
+    void hasOrgPermissionDeniesSoftDeletedUser() {
+        activeUser.setDeletedAt(LocalDateTime.now());
+
+        when(userRepository.findByEmail(activeUser.getEmail())).thenReturn(Optional.of(activeUser));
+
+        assertThat(permissionService.hasOrgPermission(
+                authentication,
+                organizationId,
+                PermissionCodes.ORG_SETTINGS_VIEW
         )).isFalse();
     }
 
