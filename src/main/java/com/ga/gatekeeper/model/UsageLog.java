@@ -17,6 +17,7 @@ import java.util.UUID;
         name = "usage_logs",
         indexes = {
                 @Index(name = "idx_usage_logs_org_created_at", columnList = "organization_id, created_at"),
+                @Index(name = "idx_usage_logs_org_consumer_created_at", columnList = "organization_id, api_consumer_id, created_at"),
                 @Index(name = "idx_usage_logs_service_created_at", columnList = "api_service_id, created_at"),
                 @Index(name = "idx_usage_logs_api_key_created_at", columnList = "api_key_id, created_at")
         }
