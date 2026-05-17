@@ -24,6 +24,7 @@ public class CustomUserDetailsService implements UserDetailsService {
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
         User user = userRepository.findByEmail(email)
+                .filter(found -> found.getDeletedAt() == null)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + email));
         List<String> platformRoleCodes = userPlatformRoleRepository.findByUserId(user.getId()).stream()
                 .map(assignment -> assignment.getRole().getCode())

@@ -101,6 +101,7 @@ public class PermissionService {
 
         return userRepository.findByEmail(email)
                 .filter(User::isActive)
+                .filter(user -> user.getDeletedAt() == null)
                 .orElse(null);
     }
 
