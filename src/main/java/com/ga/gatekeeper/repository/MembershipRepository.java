@@ -13,9 +13,20 @@ import java.util.UUID;
 
 public interface MembershipRepository extends JpaRepository<Membership, UUID>, JpaSpecificationExecutor<Membership> {
 
+    Optional<Membership> findByUserIdAndOrganizationId(
+            UUID userId,
+            UUID organizationId
+    );
+
     Optional<Membership> findByUserIdAndOrganizationIdAndStatus(
             UUID userId,
             UUID organizationId,
+            MembershipStatus status
+    );
+
+    long countByOrganizationIdAndRole_CodeAndStatus(
+            UUID organizationId,
+            String roleCode,
             MembershipStatus status
     );
 

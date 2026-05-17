@@ -33,6 +33,9 @@ public class GlobalExceptionHandler {
     private static final String USAGE_LOG_NOT_FOUND_MESSAGE = "Usage log not found";
     private static final String USER_NOT_FOUND_MESSAGE = "User not found";
     private static final String SELF_SUSPENSION_FORBIDDEN_MESSAGE = "You cannot suspend or delete your own account";
+    private static final String DUPLICATE_MEMBERSHIP_MESSAGE = "User is already a member of this organization";
+    private static final String LAST_ORGANIZATION_OWNER_MESSAGE = "Cannot remove or demote the last organization owner";
+    private static final String SELF_MEMBERSHIP_REMOVAL_FORBIDDEN_MESSAGE = "You cannot remove your own membership";
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(
@@ -202,6 +205,66 @@ public class GlobalExceptionHandler {
                 HttpStatus.BAD_REQUEST.getReasonPhrase(),
                 SELF_SUSPENSION_FORBIDDEN_MESSAGE,
                 request.getRequestURI()
+        );
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    @ExceptionHandler(DuplicateMembershipException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateMembership(
+            DuplicateMembershipException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.CONFLICT.value(),
+                HttpStatus.CONFLICT.getReasonPhrase(),
+                DUPLICATE_MEMBERSHIP_MESSAGE,
+                request.getRequestURI()
+        );
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+    }
+
+    @ExceptionHandler(LastOrganizationOwnerException.class)
+    public ResponseEntity<ErrorResponse> handleLastOrganizationOwner(
+            LastOrganizationOwnerException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                LAST_ORGANIZATION_OWNER_MESSAGE,
+                request.getRequestURI()
+        );
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    @ExceptionHandler(SelfMembershipRemovalForbiddenException.class)
+    public ResponseEntity<ErrorResponse> handleSelfMembershipRemovalForbidden(
+            SelfMembershipRemovalForbiddenException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                SELF_MEMBERSHIP_REMOVAL_FORBIDDEN_MESSAGE,
+                request.getRequestURI()
+        );
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    @ExceptionHandler(InvalidOrganizationRoleException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidOrganizationRole(
+            InvalidOrganizationRoleException ex,
+            HttpServletRequest request
+    ) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        fieldErrors.put("role_code", ex.getMessage());
+
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI(),
+                fieldErrors
         );
         return ResponseEntity.badRequest().body(body);
     }
