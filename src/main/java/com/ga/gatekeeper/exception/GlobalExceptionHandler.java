@@ -314,6 +314,20 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(body);
     }
 
+    @ExceptionHandler(InvalidAnalyticsQueryException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidAnalyticsQuery(
+            InvalidAnalyticsQueryException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI()
+        );
+        return ResponseEntity.badRequest().body(body);
+    }
+
     @ExceptionHandler(ApiKeyNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleApiKeyNotFound(
             ApiKeyNotFoundException ex,
