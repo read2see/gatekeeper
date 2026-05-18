@@ -149,6 +149,25 @@ public class ApiKeyService {
     }
 
     @Transactional
+    public ApiKey updateScopes(
+            UUID organizationId,
+            UUID serviceId,
+            UUID keyId,
+            List<String> scopes
+    ) {
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_API_KEYS_SCOPES_MANAGE);
+        requireMutableService(organizationId, serviceId);
+
+        ApiKey apiKey = requireVisibleApiKey(serviceId, keyId);
+        if (apiKey.getStatus() == ApiKeyStatus.REVOKED) {
+            throw new InvalidApiKeyException("Cannot update scopes for a revoked API key");
+        }
+
+        apiKey.setScopes(normalizeScopes(scopes));
+        return apiKeyRepository.save(apiKey);
+    }
+
+    @Transactional
     public ApiKey revoke(UUID organizationId, UUID serviceId, UUID keyId) {
         return updateStatus(organizationId, serviceId, keyId, ApiKeyStatus.REVOKED);
     }
