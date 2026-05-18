@@ -19,6 +19,7 @@ import org.springframework.web.multipart.MultipartFile;
 import javax.imageio.ImageIO;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -55,11 +56,10 @@ public class UserProfileService {
         User user = orgAuthorizationService.requireCurrentUser();
 
         if (request.fullName() != null) {
-            user.setFullName(request.fullName());
+            userRepository.updateFullNameById(user.getId(), request.fullName(), LocalDateTime.now());
         }
 
-        user = userRepository.save(user);
-        return userProfileMapper.toUserProfileResponse(user);
+        return userProfileMapper.toUserProfileResponse(requireUser(user.getId()));
     }
 
     @Transactional
@@ -150,5 +150,10 @@ public class UserProfileService {
         } catch (IOException ex) {
             throw new InvalidAvatarException("Avatar file is not a valid image");
         }
+    }
+
+    private User requireUser(UUID userId) {
+        return userRepository.findById(userId)
+                .orElseThrow(UserNotFoundException::new);
     }
 }
