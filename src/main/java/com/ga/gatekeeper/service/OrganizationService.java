@@ -28,6 +28,7 @@ import com.ga.gatekeeper.repository.UsageLogRepository;
 import com.ga.gatekeeper.seed.OrganizationRoleSeeder;
 import com.ga.gatekeeper.specification.MembershipSpecification;
 import com.ga.gatekeeper.specification.OrganizationSpecification;
+import com.ga.gatekeeper.util.PageableSortMapper;
 import com.ga.gatekeeper.util.SlugUtils;
 import jakarta.transaction.Transactional;
 import org.springframework.data.domain.Page;
@@ -36,10 +37,26 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
 public class OrganizationService {
+
+    private static final Map<String, String> ORGANIZATION_SORT_PROPERTY_ALIASES = PageableSortMapper.withTimestampAliases(Map.of());
+    private static final Map<String, String> MEMBERSHIP_ORGANIZATION_SORT_PROPERTY_ALIASES = Map.ofEntries(
+            Map.entry("created", "organization.createdAt"),
+            Map.entry("created_at", "organization.createdAt"),
+            Map.entry("updated", "organization.updatedAt"),
+            Map.entry("updated_at", "organization.updatedAt"),
+            Map.entry("name", "organization.name"),
+            Map.entry("slug", "organization.slug"),
+            Map.entry("status", "organization.status"),
+            Map.entry("role", "role.code"),
+            Map.entry("role_code", "role.code"),
+            Map.entry("joined", "joinedAt"),
+            Map.entry("joined_at", "joinedAt")
+    );
 
     private final OrgAuthorizationService orgAuthorizationService;
     private final OrganizationRepository organizationRepository;
@@ -133,7 +150,10 @@ public class OrganizationService {
                 ))
                 .and(MembershipSpecification.withGeneralSearchForUserOrganizations(search));
 
-        Page<Membership> page = membershipRepository.findAll(spec, pageable);
+        Page<Membership> page = membershipRepository.findAll(
+                spec,
+                PageableSortMapper.map(pageable, MEMBERSHIP_ORGANIZATION_SORT_PROPERTY_ALIASES)
+        );
         List<OrganizationSummaryResponse> items = page.getContent().stream()
                 .map(membership -> organizationMapper.toOrganizationSummaryResponse(
                         new OrganizationWithRole(membership.getOrganization(), membership.getRole().getCode())
@@ -154,7 +174,10 @@ public class OrganizationService {
         Specification<Organization> spec = OrganizationSpecification.withSearchCriteria(id, name, slug, status)
                 .and(OrganizationSpecification.withGeneralSearch(search));
 
-        Page<Organization> page = organizationRepository.findAll(spec, pageable);
+        Page<Organization> page = organizationRepository.findAll(
+                spec,
+                PageableSortMapper.map(pageable, ORGANIZATION_SORT_PROPERTY_ALIASES)
+        );
         List<OrganizationAdminResponse> items = page.getContent().stream()
                 .map(organizationMapper::toOrganizationAdminResponse)
                 .toList();

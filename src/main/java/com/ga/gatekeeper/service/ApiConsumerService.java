@@ -15,6 +15,7 @@ import com.ga.gatekeeper.model.PermissionCodes;
 import com.ga.gatekeeper.repository.ApiConsumerRepository;
 import com.ga.gatekeeper.repository.OrganizationRepository;
 import com.ga.gatekeeper.specification.ApiConsumerSpecification;
+import com.ga.gatekeeper.util.PageableSortMapper;
 import jakarta.transaction.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -22,10 +23,13 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
 public class ApiConsumerService {
+
+    private static final Map<String, String> SORT_PROPERTY_ALIASES = PageableSortMapper.withTimestampAliases(Map.of());
 
     private final OrgAuthorizationService orgAuthorizationService;
     private final OrganizationRepository organizationRepository;
@@ -80,7 +84,7 @@ public class ApiConsumerService {
             spec = spec.and(ApiConsumerSpecification.excludingArchived());
         }
 
-        Page<ApiConsumer> page = apiConsumerRepository.findAll(spec, pageable);
+        Page<ApiConsumer> page = apiConsumerRepository.findAll(spec, PageableSortMapper.map(pageable, SORT_PROPERTY_ALIASES));
         List<ApiConsumerSummaryResponse> items = page.getContent().stream()
                 .map(apiConsumerMapper::toApiConsumerSummaryResponse)
                 .toList();

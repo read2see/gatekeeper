@@ -12,6 +12,7 @@ import com.ga.gatekeeper.model.UserPlatformRole;
 import com.ga.gatekeeper.repository.UserPlatformRoleRepository;
 import com.ga.gatekeeper.repository.UserRepository;
 import com.ga.gatekeeper.specification.UserSpecification;
+import com.ga.gatekeeper.util.PageableSortMapper;
 import jakarta.transaction.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -20,10 +21,16 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
 public class UserAdminService {
+
+    private static final Map<String, String> SORT_PROPERTY_ALIASES = PageableSortMapper.withTimestampAliases(Map.ofEntries(
+            Map.entry("full_name", "fullName"),
+            Map.entry("email_verified", "emailVerified")
+    ));
 
     private final UserRepository userRepository;
     private final UserPlatformRoleRepository userPlatformRoleRepository;
@@ -53,7 +60,7 @@ public class UserAdminService {
                 .and(UserSpecification.withGeneralSearch(search))
                 .and(UserSpecification.includeDeleted(includeDeleted));
 
-        Page<User> page = userRepository.findAll(spec, pageable);
+        Page<User> page = userRepository.findAll(spec, PageableSortMapper.map(pageable, SORT_PROPERTY_ALIASES));
         List<UserAdminResponse> items = page.getContent().stream()
                 .map(userAdminMapper::toUserAdminResponse)
                 .toList();

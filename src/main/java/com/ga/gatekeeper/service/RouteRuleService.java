@@ -16,6 +16,7 @@ import com.ga.gatekeeper.model.RouteRule;
 import com.ga.gatekeeper.repository.ApiServiceRepository;
 import com.ga.gatekeeper.repository.RouteRuleRepository;
 import com.ga.gatekeeper.specification.RouteRuleSpecification;
+import com.ga.gatekeeper.util.PageableSortMapper;
 import jakarta.transaction.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -25,12 +26,18 @@ import org.springframework.util.AntPathMatcher;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
 public class RouteRuleService {
 
     private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
+    private static final Map<String, String> SORT_PROPERTY_ALIASES = PageableSortMapper.withTimestampAliases(Map.ofEntries(
+            Map.entry("path", "pathPattern"),
+            Map.entry("path_pattern", "pathPattern"),
+            Map.entry("required_scope", "requiredScope")
+    ));
 
     private final OrgAuthorizationService orgAuthorizationService;
     private final ApiServiceRepository apiServiceRepository;
@@ -97,7 +104,7 @@ public class RouteRuleService {
                 .and(RouteRuleSpecification.withSearchCriteria(id, method, pathPattern, requiredScope, active))
                 .and(RouteRuleSpecification.withGeneralSearch(search));
 
-        Page<RouteRule> page = routeRuleRepository.findAll(spec, pageable);
+        Page<RouteRule> page = routeRuleRepository.findAll(spec, PageableSortMapper.map(pageable, SORT_PROPERTY_ALIASES));
         List<RouteRuleResponse> items = routeRuleMapper.toRouteRuleResponses(page.getContent());
 
         return new ListResponse<>(items, PageMetaFactory.from(page));
