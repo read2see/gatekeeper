@@ -33,6 +33,7 @@ public class GlobalExceptionHandler {
     private static final String USAGE_LOG_NOT_FOUND_MESSAGE = "Usage log not found";
     private static final String USER_NOT_FOUND_MESSAGE = "User not found";
     private static final String SELF_SUSPENSION_FORBIDDEN_MESSAGE = "You cannot suspend or delete your own account";
+    private static final String SELF_REACTIVATION_FORBIDDEN_MESSAGE = "Self-reactivation requires admin assistance";
     private static final String DUPLICATE_MEMBERSHIP_MESSAGE = "User is already a member of this organization";
     private static final String LAST_ORGANIZATION_OWNER_MESSAGE = "Cannot remove or demote the last organization owner";
     private static final String SELF_MEMBERSHIP_REMOVAL_FORBIDDEN_MESSAGE = "You cannot remove your own membership";
@@ -204,6 +205,21 @@ public class GlobalExceptionHandler {
                 HttpStatus.BAD_REQUEST.value(),
                 HttpStatus.BAD_REQUEST.getReasonPhrase(),
                 SELF_SUSPENSION_FORBIDDEN_MESSAGE,
+                request.getRequestURI()
+        );
+        return ResponseEntity.badRequest().body(body);
+    }
+
+
+    @ExceptionHandler(SelfReactivationForbiddenException.class)
+    public ResponseEntity<ErrorResponse> handleSelfReactivationForbidden(
+            SelfReactivationForbiddenException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                SELF_REACTIVATION_FORBIDDEN_MESSAGE,
                 request.getRequestURI()
         );
         return ResponseEntity.badRequest().body(body);
