@@ -387,6 +387,100 @@ class ApiKeyServiceTest {
     }
 
     @Test
+    @DisplayName("Should update API key scopes with normalization")
+    void shouldUpdateScopes() {
+        UUID keyId = UUID.randomUUID();
+        ApiKey apiKey = new ApiKey();
+        apiKey.setId(keyId);
+        apiKey.setStatus(ApiKeyStatus.ACTIVE);
+        apiKey.setScopes("api.read");
+
+        stubMutableService();
+        when(apiKeyRepository.findByIdAndApiServiceId(keyId, serviceId)).thenReturn(Optional.of(apiKey));
+        when(apiKeyRepository.save(apiKey)).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ApiKey updated = apiKeyService.updateScopes(
+                organizationId,
+                serviceId,
+                keyId,
+                List.of(" transactions.read ", "transactions.write", "transactions.read")
+        );
+
+        assertThat(updated.getScopes()).isEqualTo("transactions.read,transactions.write");
+        verify(orgAuthorizationService).requireOrgPermission(organizationId, PermissionCodes.ORG_API_KEYS_SCOPES_MANAGE);
+        verify(apiKeyRepository).save(apiKey);
+    }
+
+    @Test
+    @DisplayName("Should reject scope update when scopes.manage permission is missing")
+    void shouldRejectUpdateScopesWhenScopesManagePermissionMissing() {
+        UUID keyId = UUID.randomUUID();
+        doThrow(new OrganizationAccessDeniedException())
+                .when(orgAuthorizationService)
+                .requireOrgPermission(organizationId, PermissionCodes.ORG_API_KEYS_SCOPES_MANAGE);
+
+        assertThatThrownBy(() -> apiKeyService.updateScopes(
+                organizationId,
+                serviceId,
+                keyId,
+                List.of("transactions.read")
+        ))
+                .isInstanceOf(OrganizationAccessDeniedException.class);
+
+        verify(orgAuthorizationService).requireOrgPermission(organizationId, PermissionCodes.ORG_API_KEYS_SCOPES_MANAGE);
+        verify(apiKeyRepository, never()).save(any(ApiKey.class));
+    }
+
+    @Test
+    @DisplayName("Should reject scope update for a revoked API key")
+    void shouldRejectUpdateScopesForRevokedKey() {
+        UUID keyId = UUID.randomUUID();
+        ApiKey apiKey = new ApiKey();
+        apiKey.setId(keyId);
+        apiKey.setStatus(ApiKeyStatus.REVOKED);
+
+        stubMutableService();
+        when(apiKeyRepository.findByIdAndApiServiceId(keyId, serviceId)).thenReturn(Optional.of(apiKey));
+
+        assertThatThrownBy(() -> apiKeyService.updateScopes(
+                organizationId,
+                serviceId,
+                keyId,
+                List.of("transactions.read")
+        ))
+                .isInstanceOf(InvalidApiKeyException.class)
+                .hasMessage("Cannot update scopes for a revoked API key");
+
+        verify(apiKeyRepository, never()).save(any(ApiKey.class));
+    }
+
+    @Test
+    @DisplayName("Should reject scope update when scopes are null, empty, or blank")
+    void shouldRejectBlankScopesOnUpdate() {
+        UUID keyId = UUID.randomUUID();
+        ApiKey apiKey = new ApiKey();
+        apiKey.setId(keyId);
+        apiKey.setStatus(ApiKeyStatus.ACTIVE);
+
+        stubMutableService();
+        when(apiKeyRepository.findByIdAndApiServiceId(keyId, serviceId)).thenReturn(Optional.of(apiKey));
+
+        assertThatThrownBy(() -> apiKeyService.updateScopes(organizationId, serviceId, keyId, null))
+                .isInstanceOf(InvalidApiKeyException.class)
+                .hasMessage("At least one scope is required");
+
+        assertThatThrownBy(() -> apiKeyService.updateScopes(organizationId, serviceId, keyId, List.of()))
+                .isInstanceOf(InvalidApiKeyException.class)
+                .hasMessage("At least one scope is required");
+
+        assertThatThrownBy(() -> apiKeyService.updateScopes(organizationId, serviceId, keyId, List.of("  ")))
+                .isInstanceOf(InvalidApiKeyException.class)
+                .hasMessage("Scope must not be blank");
+
+        verify(apiKeyRepository, never()).save(any(ApiKey.class));
+    }
+
+    @Test
     @DisplayName("Should record usage timestamp when principal is a UUID")
     void shouldRecordUsageForUuidPrincipal() {
         UUID keyId = UUID.randomUUID();
