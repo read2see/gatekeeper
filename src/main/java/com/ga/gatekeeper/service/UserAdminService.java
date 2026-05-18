@@ -3,10 +3,13 @@ package com.ga.gatekeeper.service;
 import com.ga.gatekeeper.dto.mapper.PageMetaFactory;
 import com.ga.gatekeeper.dto.mapper.UserAdminMapper;
 import com.ga.gatekeeper.dto.response.ListResponse;
+import com.ga.gatekeeper.dto.response.admin.UserAdminDetailResponse;
 import com.ga.gatekeeper.dto.response.admin.UserAdminResponse;
 import com.ga.gatekeeper.exception.SelfSuspensionForbiddenException;
 import com.ga.gatekeeper.exception.UserNotFoundException;
 import com.ga.gatekeeper.model.User;
+import com.ga.gatekeeper.model.UserPlatformRole;
+import com.ga.gatekeeper.repository.UserPlatformRoleRepository;
 import com.ga.gatekeeper.repository.UserRepository;
 import com.ga.gatekeeper.specification.UserSpecification;
 import jakarta.transaction.Transactional;
@@ -23,10 +26,16 @@ import java.util.UUID;
 public class UserAdminService {
 
     private final UserRepository userRepository;
+    private final UserPlatformRoleRepository userPlatformRoleRepository;
     private final UserAdminMapper userAdminMapper;
 
-    public UserAdminService(UserRepository userRepository, UserAdminMapper userAdminMapper) {
+    public UserAdminService(
+            UserRepository userRepository,
+            UserPlatformRoleRepository userPlatformRoleRepository,
+            UserAdminMapper userAdminMapper
+    ) {
         this.userRepository = userRepository;
+        this.userPlatformRoleRepository = userPlatformRoleRepository;
         this.userAdminMapper = userAdminMapper;
     }
 
@@ -52,30 +61,41 @@ public class UserAdminService {
         return new ListResponse<>(items, PageMetaFactory.from(page));
     }
 
+    public UserAdminDetailResponse getForAdmin(UUID userId) {
+        User user = requireUser(userId);
+        List<String> platformRoleCodes = userPlatformRoleRepository.findByUserId(userId).stream()
+                .map(UserPlatformRole::getRole)
+                .map(role -> role.getCode())
+                .sorted()
+                .toList();
+
+        return userAdminMapper.toUserAdminDetailResponse(user, platformRoleCodes);
+    }
+
     @Transactional
-    public UserAdminResponse suspend(UUID userId, UUID actorUserId) {
-        assertNotSelf(userId, actorUserId);
+    public UserAdminResponse updateStatus(UUID userId, boolean active, UUID actorUserId) {
+        if (!active) {
+            assertNotSelf(userId, actorUserId);
+        }
 
         User user = requireUser(userId);
-        if (!user.isActive()) {
+        if (user.isActive() == active) {
             return userAdminMapper.toUserAdminResponse(user);
         }
 
-        user.setActive(false);
+        user.setActive(active);
         user = userRepository.save(user);
         return userAdminMapper.toUserAdminResponse(user);
     }
 
     @Transactional
-    public UserAdminResponse reactivate(UUID userId) {
-        User user = requireUser(userId);
-        if (user.isActive()) {
-            return userAdminMapper.toUserAdminResponse(user);
-        }
+    public UserAdminResponse suspend(UUID userId, UUID actorUserId) {
+        return updateStatus(userId, false, actorUserId);
+    }
 
-        user.setActive(true);
-        user = userRepository.save(user);
-        return userAdminMapper.toUserAdminResponse(user);
+    @Transactional
+    public UserAdminResponse reactivate(UUID userId) {
+        return updateStatus(userId, true, null);
     }
 
     @Transactional
