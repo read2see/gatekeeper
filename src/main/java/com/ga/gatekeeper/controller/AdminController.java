@@ -1,8 +1,12 @@
 package com.ga.gatekeeper.controller;
 
+import com.ga.gatekeeper.dto.request.admin.AdminOrganizationStatusRequest;
+import com.ga.gatekeeper.dto.request.admin.AdminUserStatusRequest;
 import com.ga.gatekeeper.dto.response.ApiResponse;
 import com.ga.gatekeeper.dto.response.ListResponse;
+import com.ga.gatekeeper.dto.response.admin.OrganizationAdminDetailResponse;
 import com.ga.gatekeeper.dto.response.admin.OrganizationSupportInspectionResponse;
+import com.ga.gatekeeper.dto.response.admin.UserAdminDetailResponse;
 import com.ga.gatekeeper.dto.response.admin.UserAdminResponse;
 import com.ga.gatekeeper.dto.response.admin.UserSupportInspectionResponse;
 import com.ga.gatekeeper.dto.response.organization.OrganizationAdminResponse;
@@ -13,12 +17,15 @@ import com.ga.gatekeeper.service.OrganizationService;
 import com.ga.gatekeeper.service.SupportInspectionService;
 import com.ga.gatekeeper.service.UserAdminService;
 import com.ga.gatekeeper.util.Responses;
+import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -83,6 +90,37 @@ public class AdminController {
         return Responses.ok(userAdminService.listAllForAdmin(
                 pageable, id, email, fullName, active, emailVerified, includeDeleted, search
         ));
+    }
+
+    @GetMapping("/users/{userId}")
+    @PreAuthorize("@permissionService.hasPlatformPermission(authentication, 'platform.users.view')")
+    public ApiResponse<UserAdminDetailResponse> getUser(@PathVariable UUID userId) {
+        return Responses.ok(userAdminService.getForAdmin(userId));
+    }
+
+    @GetMapping("/organizations/{organizationId}")
+    @PreAuthorize("@permissionService.hasPlatformPermission(authentication, 'platform.organizations.view')")
+    public ApiResponse<OrganizationAdminDetailResponse> getOrganization(@PathVariable UUID organizationId) {
+        return Responses.ok(organizationService.getForAdmin(organizationId));
+    }
+
+    @PatchMapping("/users/{userId}/status")
+    @PreAuthorize("@permissionService.hasPlatformPermission(authentication, 'platform.users.suspend')")
+    public ApiResponse<UserAdminResponse> updateUserStatus(
+            @PathVariable UUID userId,
+            @Valid @RequestBody AdminUserStatusRequest request
+    ) {
+        User actor = orgAuthorizationService.requireCurrentUser();
+        return Responses.ok(userAdminService.updateStatus(userId, request.active(), actor.getId()));
+    }
+
+    @PatchMapping("/organizations/{organizationId}/status")
+    @PreAuthorize("@permissionService.hasPlatformPermission(authentication, 'platform.organizations.suspend')")
+    public ApiResponse<OrganizationAdminResponse> updateOrganizationStatus(
+            @PathVariable UUID organizationId,
+            @Valid @RequestBody AdminOrganizationStatusRequest request
+    ) {
+        return Responses.ok(organizationService.updateStatus(organizationId, request.status()));
     }
 
     @PostMapping("/users/{userId}/suspend")
