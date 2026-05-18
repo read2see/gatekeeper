@@ -12,7 +12,8 @@ import org.springframework.context.annotation.Configuration;
         TokenProperties.class,
         MailProperties.class,
         EncryptionProperties.class,
-        GatewayProperties.class
+        GatewayProperties.class,
+        AvatarStorageProperties.class
 })
 public class JwtConfig {
 }
