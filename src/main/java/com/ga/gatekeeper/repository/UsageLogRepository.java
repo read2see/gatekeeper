@@ -10,4 +10,6 @@ import java.util.UUID;
 public interface UsageLogRepository extends JpaRepository<UsageLog, UUID>, JpaSpecificationExecutor<UsageLog> {
 
     Optional<UsageLog> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
+    void deleteByOrganizationId(UUID organizationId);
 }
