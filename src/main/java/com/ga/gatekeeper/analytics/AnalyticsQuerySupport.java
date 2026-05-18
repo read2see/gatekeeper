@@ -29,6 +29,30 @@ public final class AnalyticsQuerySupport {
             Integer statusCode,
             Boolean rateLimited
     ) {
+        return buildPlatformFilterCriteria(
+                organizationId,
+                createdFrom,
+                createdTo,
+                serviceId,
+                consumerId,
+                apiKeyId,
+                method,
+                statusCode,
+                rateLimited
+        );
+    }
+
+    public static AnalyticsFilterCriteria buildPlatformFilterCriteria(
+            UUID organizationId,
+            LocalDateTime createdFrom,
+            LocalDateTime createdTo,
+            UUID serviceId,
+            UUID consumerId,
+            UUID apiKeyId,
+            HttpMethod method,
+            Integer statusCode,
+            Boolean rateLimited
+    ) {
         LocalDateTime resolvedFrom = createdFrom != null
                 ? createdFrom
                 : LocalDateTime.now().minusDays(DEFAULT_DATE_RANGE_DAYS);
@@ -77,7 +101,7 @@ public final class AnalyticsQuerySupport {
 
     public static String sharedWhereClause() {
         return """
-                WHERE ul.organization_id = :organizationId
+                WHERE (CAST(:organizationId AS uuid) IS NULL OR ul.organization_id = :organizationId)
                   AND ul.created_at >= :createdFrom
                   AND ul.created_at <= :createdTo
                   AND (CAST(:serviceId AS uuid) IS NULL OR ul.api_service_id = :serviceId)
