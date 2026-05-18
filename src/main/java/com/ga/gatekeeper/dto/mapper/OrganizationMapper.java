@@ -1,5 +1,6 @@
 package com.ga.gatekeeper.dto.mapper;
 
+import com.ga.gatekeeper.dto.response.admin.OrganizationAdminDetailResponse;
 import com.ga.gatekeeper.dto.response.organization.OrganizationAdminResponse;
 import com.ga.gatekeeper.dto.response.organization.OrganizationResponse;
 import com.ga.gatekeeper.dto.response.organization.OrganizationSummaryResponse;
@@ -32,4 +33,26 @@ public interface OrganizationMapper {
     List<OrganizationSummaryResponse> toOrganizationSummaryResponses(List<OrganizationWithRole> organizations);
 
     OrganizationAdminResponse toOrganizationAdminResponse(Organization organization);
+
+    default OrganizationAdminDetailResponse toOrganizationAdminDetailResponse(
+            Organization organization,
+            long membershipCount,
+            long apiConsumerCount,
+            long apiServiceCount,
+            long apiKeyCount
+    ) {
+        OrganizationAdminResponse base = toOrganizationAdminResponse(organization);
+        return new OrganizationAdminDetailResponse(
+                base.id(),
+                base.name(),
+                base.slug(),
+                base.status(),
+                base.createdAt(),
+                base.updatedAt(),
+                membershipCount,
+                apiConsumerCount,
+                apiServiceCount,
+                apiKeyCount
+        );
+    }
 }
