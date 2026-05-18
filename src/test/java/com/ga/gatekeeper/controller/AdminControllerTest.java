@@ -22,10 +22,13 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.UUID;
+
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -466,6 +469,203 @@ class AdminControllerTest {
                 .andExpect(jsonPath("$.data.deleted_at").value(notNullValue()))
                 .andExpect(jsonPath("$.data.active").value(false))
                 .andExpect(jsonPath("$.data.masked_email").value("d***@example.com"));
+    }
+
+    @Test
+    @DisplayName("Should return user detail for platform admin and staff")
+    void shouldReturnUserDetailForPlatformAdminAndStaff() throws Exception {
+        Cookie adminCookie = loginRegisteredUser("platform-admin-user-detail@example.com", true);
+        Cookie staffCookie = loginRegisteredUserWithPlatformStaff("platform-staff-user-detail@example.com");
+        User targetUser = registerVerifiedUser("user-detail-target@example.com", "User Detail Target");
+        assignPlatformStaffRole(targetUser);
+
+        mockMvc.perform(get("/api/admin/users/{userId}", targetUser.getId()).cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(targetUser.getId().toString()))
+                .andExpect(jsonPath("$.data.full_name").value("User Detail Target"))
+                .andExpect(jsonPath("$.data.masked_email").value("u***@example.com"))
+                .andExpect(jsonPath("$.data.platform_role_codes", hasSize(1)))
+                .andExpect(jsonPath("$.data.platform_role_codes[0]").value(PlatformRoleSeeder.PLATFORM_STAFF_CODE))
+                .andExpect(jsonPath("$.data.memberships").doesNotExist());
+
+        mockMvc.perform(get("/api/admin/users/{userId}", targetUser.getId()).cookie(staffCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(targetUser.getId().toString()));
+    }
+
+    @Test
+    @DisplayName("Should return organization detail for platform admin and staff")
+    void shouldReturnOrganizationDetailForPlatformAdminAndStaff() throws Exception {
+        Cookie adminCookie = loginRegisteredUser("platform-admin-org-detail@example.com", true);
+        Cookie staffCookie = loginRegisteredUserWithPlatformStaff("platform-staff-org-detail@example.com");
+        Organization organization = createOrganization("Org Detail Target", "org-detail-target");
+
+        mockMvc.perform(get("/api/admin/organizations/{organizationId}", organization.getId()).cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(organization.getId().toString()))
+                .andExpect(jsonPath("$.data.name").value("Org Detail Target"))
+                .andExpect(jsonPath("$.data.membership_count").value(0))
+                .andExpect(jsonPath("$.data.api_consumer_count").value(0))
+                .andExpect(jsonPath("$.data.api_service_count").value(0))
+                .andExpect(jsonPath("$.data.api_key_count").value(0))
+                .andExpect(jsonPath("$.data.members").doesNotExist());
+
+        mockMvc.perform(get("/api/admin/organizations/{organizationId}", organization.getId()).cookie(staffCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.slug").value("org-detail-target"));
+    }
+
+    @Test
+    @DisplayName("Should return 404 for missing user or organization detail")
+    void shouldReturn404ForMissingAdminDetailResources() throws Exception {
+        Cookie adminCookie = loginRegisteredUser("platform-admin-detail-404@example.com", true);
+        UUID missingUserId = UUID.randomUUID();
+        UUID missingOrganizationId = UUID.randomUUID();
+
+        mockMvc.perform(get("/api/admin/users/{userId}", missingUserId).cookie(adminCookie))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+
+        mockMvc.perform(get("/api/admin/organizations/{organizationId}", missingOrganizationId).cookie(adminCookie))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+    }
+
+    @Test
+    @DisplayName("Should return 403 when regular user requests admin detail endpoints")
+    void shouldRejectRegularUserFromAdminDetailEndpoints() throws Exception {
+        Cookie authCookie = loginRegisteredUser("regular-user-detail@example.com", false);
+        User targetUser = registerVerifiedUser("detail-forbidden-user@example.com", "Detail Forbidden User");
+        Organization organization = createOrganization("Detail Forbidden Org", "detail-forbidden-org");
+
+        mockMvc.perform(get("/api/admin/users/{userId}", targetUser.getId()).cookie(authCookie))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/admin/organizations/{organizationId}", organization.getId()).cookie(authCookie))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Should update user status via PATCH and keep POST aliases working")
+    void shouldUpdateUserStatusViaPatchAndKeepPostAliasesWorking() throws Exception {
+        Cookie adminCookie = loginRegisteredUser("platform-admin-patch-user@example.com", true);
+        User targetUser = registerVerifiedUser("patch-user-target@example.com", "Patch User Target");
+
+        mockMvc.perform(patch("/api/admin/users/{userId}/status", targetUser.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "active": false
+                                }
+                                """)
+                        .cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.active").value(false));
+
+        mockMvc.perform(patch("/api/admin/users/{userId}/status", targetUser.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "active": true
+                                }
+                                """)
+                        .cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.active").value(true));
+
+        mockMvc.perform(post("/api/admin/users/{userId}/suspend", targetUser.getId()).cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.active").value(false));
+
+        mockMvc.perform(post("/api/admin/users/{userId}/reactivate", targetUser.getId()).cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.active").value(true));
+    }
+
+    @Test
+    @DisplayName("Should update organization status via PATCH and keep POST aliases working")
+    void shouldUpdateOrganizationStatusViaPatchAndKeepPostAliasesWorking() throws Exception {
+        Cookie adminCookie = loginRegisteredUser("platform-admin-patch-org@example.com", true);
+        Organization organization = createOrganization("Patch Org Target", "patch-org-target");
+
+        mockMvc.perform(patch("/api/admin/organizations/{organizationId}/status", organization.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "status": "SUSPENDED"
+                                }
+                                """)
+                        .cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("SUSPENDED"));
+
+        mockMvc.perform(patch("/api/admin/organizations/{organizationId}/status", organization.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "status": "ACTIVE"
+                                }
+                                """)
+                        .cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"));
+
+        mockMvc.perform(post("/api/admin/organizations/{organizationId}/suspend", organization.getId())
+                        .cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("SUSPENDED"));
+
+        mockMvc.perform(post("/api/admin/organizations/{organizationId}/reactivate", organization.getId())
+                        .cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"));
+    }
+
+    @Test
+    @DisplayName("Should return 400 when platform admin tries to self-suspend via PATCH")
+    void shouldRejectSelfSuspendViaPatch() throws Exception {
+        Cookie adminCookie = loginRegisteredUser("platform-admin-self-patch@example.com", true);
+        User adminUser = userRepository.findByEmail("platform-admin-self-patch@example.com").orElseThrow();
+
+        mockMvc.perform(patch("/api/admin/users/{userId}/status", adminUser.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "active": false
+                                }
+                                """)
+                        .cookie(adminCookie))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("You cannot suspend or delete your own account"));
+    }
+
+    @Test
+    @DisplayName("Should return 403 when platform staff tries PATCH status endpoints")
+    void shouldRejectPlatformStaffFromPatchStatusEndpoints() throws Exception {
+        Cookie staffCookie = loginRegisteredUserWithPlatformStaff("platform-staff-patch@example.com");
+        User targetUser = registerVerifiedUser("staff-patch-target@example.com", "Staff Patch Target");
+        Organization organization = createOrganization("Staff Patch Org", "staff-patch-org");
+
+        mockMvc.perform(patch("/api/admin/users/{userId}/status", targetUser.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "active": false
+                                }
+                                """)
+                        .cookie(staffCookie))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(patch("/api/admin/organizations/{organizationId}/status", organization.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "status": "SUSPENDED"
+                                }
+                                """)
+                        .cookie(staffCookie))
+                .andExpect(status().isForbidden());
     }
 
     private User registerVerifiedUser(String email, String fullName) throws Exception {
