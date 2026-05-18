@@ -1,5 +1,6 @@
 package com.ga.gatekeeper.controller;
 
+import com.ga.gatekeeper.config.MailProperties;
 import com.ga.gatekeeper.dto.request.auth.ChangePasswordRequest;
 import com.ga.gatekeeper.dto.request.auth.ForgotPasswordRequest;
 import com.ga.gatekeeper.dto.request.auth.LoginRequest;
@@ -11,7 +12,6 @@ import com.ga.gatekeeper.dto.response.auth.LoginResponse;
 import com.ga.gatekeeper.dto.response.auth.MeResponse;
 import com.ga.gatekeeper.dto.response.auth.RegisterResponse;
 import com.ga.gatekeeper.dto.response.auth.ResetPasswordResponse;
-import com.ga.gatekeeper.dto.response.auth.VerifyEmailResponse;
 import com.ga.gatekeeper.service.AuthService;
 import com.ga.gatekeeper.service.EmailVerificationService;
 import com.ga.gatekeeper.service.PasswordResetService;
@@ -19,6 +19,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -34,15 +35,18 @@ public class AuthController {
     private final AuthService authService;
     private final EmailVerificationService emailVerificationService;
     private final PasswordResetService passwordResetService;
+    private final MailProperties mailProperties;
 
     public AuthController(
             AuthService authService,
             EmailVerificationService emailVerificationService,
-            PasswordResetService passwordResetService
+            PasswordResetService passwordResetService,
+            MailProperties mailProperties
     ) {
         this.authService = authService;
         this.emailVerificationService = emailVerificationService;
         this.passwordResetService = passwordResetService;
+        this.mailProperties = mailProperties;
     }
 
     @PostMapping("/register")
@@ -73,8 +77,15 @@ public class AuthController {
     }
 
     @GetMapping("/verify-email")
-    public VerifyEmailResponse verifyEmail(@RequestParam("token") String token) {
-        return emailVerificationService.verifyEmail(token);
+    public ResponseEntity<Void> verifyEmail(@RequestParam("token") String token) {
+        emailVerificationService.verifyEmail(token);
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .location(UriComponentsBuilder.fromUriString(mailProperties.getFrontendBaseUrl())
+                        .path("/auth/login")
+                        .queryParam("verified", "1")
+                        .build()
+                        .toUri())
+                .build();
     }
 
     @PostMapping("/resend-verification")
