@@ -52,11 +52,11 @@ class SecretEncryptionServiceTest {
     }
 
     @Test
-    @DisplayName("Should reject encryption secret shorter than 32 bytes")
-    void shouldRejectShortSecret() {
+    @DisplayName("Should reject encryption secret with invalid AES key length")
+    void shouldRejectInvalidSecretLength() {
         assertThatThrownBy(() -> SecretEncryptionService.forTests("too-short"))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("32 bytes");
+                .hasMessageContaining("16, 24, or 32 bytes");
     }
 
     @Test

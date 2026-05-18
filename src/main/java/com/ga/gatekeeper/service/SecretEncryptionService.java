@@ -15,7 +15,9 @@ import java.util.Base64;
 @Service
 public class SecretEncryptionService {
 
-    private static final int MIN_SECRET_BYTES = 32;
+    private static final int AES_128_KEY_BYTES = 16;
+    private static final int AES_192_KEY_BYTES = 24;
+    private static final int AES_256_KEY_BYTES = 32;
     private static final int GCM_IV_LENGTH = 12;
     private static final int GCM_TAG_LENGTH = 128;
     private static final String TRANSFORMATION = "AES/GCM/NoPadding";
@@ -88,9 +90,18 @@ public class SecretEncryptionService {
     }
 
     private static void validateSecret(String secret) {
-        if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < MIN_SECRET_BYTES) {
+        if (secret == null) {
             throw new IllegalArgumentException(
-                    "app.encryption.secret must be at least " + MIN_SECRET_BYTES + " bytes for AES-256"
+                    "app.encryption.secret must be 16, 24, or 32 bytes for AES"
+            );
+        }
+
+        int secretBytes = secret.getBytes(StandardCharsets.UTF_8).length;
+        if (secretBytes != AES_128_KEY_BYTES
+                && secretBytes != AES_192_KEY_BYTES
+                && secretBytes != AES_256_KEY_BYTES) {
+            throw new IllegalArgumentException(
+                    "app.encryption.secret must be 16, 24, or 32 bytes for AES"
             );
         }
     }
