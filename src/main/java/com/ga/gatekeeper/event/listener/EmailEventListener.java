@@ -17,7 +17,7 @@ public class EmailEventListener {
     }
 
     @Async
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void handleSendEmail(SendEmailEvent event) {
         emailService.send(event.message());
     }
