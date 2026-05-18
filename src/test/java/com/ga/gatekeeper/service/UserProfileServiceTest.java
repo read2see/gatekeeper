@@ -1,5 +1,6 @@
 package com.ga.gatekeeper.service;
 
+import com.ga.gatekeeper.config.AvatarStorageProperties;
 import com.ga.gatekeeper.dto.mapper.UserProfileMapper;
 import com.ga.gatekeeper.dto.request.user.UpdateUserProfileRequest;
 import com.ga.gatekeeper.dto.response.user.UserProfileResponse;
@@ -7,14 +8,21 @@ import com.ga.gatekeeper.exception.SelfReactivationForbiddenException;
 import com.ga.gatekeeper.exception.UserNotFoundException;
 import com.ga.gatekeeper.model.User;
 import com.ga.gatekeeper.repository.UserRepository;
+import com.ga.gatekeeper.storage.AvatarStorage;
+import com.ga.gatekeeper.storage.StoredAvatar;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.Resource;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,6 +44,15 @@ class UserProfileServiceTest {
     @Mock
     private UserProfileMapper userProfileMapper;
 
+    @Mock
+    private AvatarStorage avatarStorage;
+
+    @Mock
+    private AvatarStorageProperties avatarStorageProperties;
+
+    @Mock
+    private MultipartFile multipartFile;
+
     private UserProfileService userProfileService;
 
     @BeforeEach
@@ -43,7 +60,9 @@ class UserProfileServiceTest {
         userProfileService = new UserProfileService(
                 orgAuthorizationService,
                 userRepository,
-                userProfileMapper
+                userProfileMapper,
+                avatarStorage,
+                avatarStorageProperties
         );
     }
 
@@ -60,14 +79,12 @@ class UserProfileServiceTest {
     }
 
     @Test
-    @DisplayName("Should update full name and avatar URL")
-    void shouldUpdateProfileFields() {
+    @DisplayName("Should update full name only")
+    void shouldUpdateFullName() {
         User user = activeUser();
+        user.setAvatarUrl("https://cdn.example.com/existing.png");
         UserProfileResponse response = profileResponse(user);
-        UpdateUserProfileRequest request = new UpdateUserProfileRequest(
-                "New Name",
-                "https://cdn.example.com/avatar.png"
-        );
+        UpdateUserProfileRequest request = new UpdateUserProfileRequest("New Name");
 
         when(orgAuthorizationService.requireCurrentUser()).thenReturn(user);
         when(userRepository.save(user)).thenReturn(user);
@@ -76,39 +93,85 @@ class UserProfileServiceTest {
         userProfileService.updateCurrentProfile(request);
 
         assertThat(user.getFullName()).isEqualTo("New Name");
-        assertThat(user.getAvatarUrl()).isEqualTo("https://cdn.example.com/avatar.png");
+        assertThat(user.getAvatarUrl()).isEqualTo("https://cdn.example.com/existing.png");
         verify(userRepository).save(user);
     }
 
     @Test
-    @DisplayName("Should clear avatar URL when blank string is provided")
-    void shouldClearAvatarUrlWhenBlank() {
+    @DisplayName("Should upload avatar and delete previous managed avatar")
+    void shouldUploadAvatarAndDeletePreviousManagedAvatar() throws Exception {
         User user = activeUser();
-        user.setAvatarUrl("https://cdn.example.com/old.png");
-        UserProfileResponse response = profileResponse(user);
+        String managedUrl = "http://localhost:8080/api/users/" + user.getId() + "/avatar";
+        user.setAvatarUrl(managedUrl);
+        String newManagedUrl = "http://localhost:8080/api/users/" + user.getId() + "/avatar";
+        byte[] pngBytes = minimalPngBytes();
 
         when(orgAuthorizationService.requireCurrentUser()).thenReturn(user);
+        when(avatarStorageProperties.getAllowedContentTypes()).thenReturn(List.of("image/png"));
+        when(avatarStorageProperties.getMaxSizeBytes()).thenReturn(2L * 1024 * 1024);
+        when(multipartFile.isEmpty()).thenReturn(false);
+        when(multipartFile.getContentType()).thenReturn("image/png");
+        when(multipartFile.getSize()).thenReturn((long) pngBytes.length);
+        when(multipartFile.getBytes()).thenReturn(pngBytes);
+        when(avatarStorage.isManagedUrl(managedUrl)).thenReturn(true);
+        when(avatarStorage.resolveStorageKey(managedUrl)).thenReturn(Optional.of(user.getId() + ".png"));
+        when(avatarStorage.store(user.getId(), pngBytes, "image/png"))
+                .thenReturn(new StoredAvatar(user.getId() + ".png", newManagedUrl));
         when(userRepository.save(user)).thenReturn(user);
-        when(userProfileMapper.toUserProfileResponse(user)).thenReturn(response);
+        when(userProfileMapper.toUserProfileResponse(user)).thenReturn(profileResponse(user));
 
-        userProfileService.updateCurrentProfile(new UpdateUserProfileRequest(null, ""));
+        UserProfileResponse result = userProfileService.uploadAvatar(multipartFile);
 
+        verify(avatarStorage).deleteByKey(user.getId() + ".png");
+        assertThat(user.getAvatarUrl()).isEqualTo(newManagedUrl);
+        assertThat(result.avatarUrl()).isEqualTo(newManagedUrl);
+    }
+
+    @Test
+    @DisplayName("Should delete managed avatar and clear avatar URL")
+    void shouldDeleteManagedAvatar() {
+        User user = activeUser();
+        String managedUrl = "http://localhost:8080/api/users/" + user.getId() + "/avatar";
+        user.setAvatarUrl(managedUrl);
+
+        when(orgAuthorizationService.requireCurrentUser()).thenReturn(user);
+        when(avatarStorage.isManagedUrl(managedUrl)).thenReturn(true);
+        when(avatarStorage.resolveStorageKey(managedUrl)).thenReturn(Optional.of(user.getId() + ".png"));
+        when(userRepository.save(user)).thenReturn(user);
+        when(userProfileMapper.toUserProfileResponse(user)).thenReturn(profileResponse(user));
+
+        userProfileService.deleteAvatar();
+
+        verify(avatarStorage).deleteByKey(user.getId() + ".png");
         assertThat(user.getAvatarUrl()).isNull();
     }
 
     @Test
-    @DisplayName("Should leave avatar URL unchanged when not provided")
-    void shouldLeaveAvatarUrlUnchangedWhenNotProvided() {
+    @DisplayName("Should not delete external avatar URL on delete")
+    void shouldNotDeleteExternalAvatarUrlOnDelete() {
         User user = activeUser();
-        user.setAvatarUrl("https://cdn.example.com/existing.png");
+        user.setAvatarUrl("https://cdn.example.com/external.png");
 
         when(orgAuthorizationService.requireCurrentUser()).thenReturn(user);
+        when(avatarStorage.isManagedUrl("https://cdn.example.com/external.png")).thenReturn(false);
         when(userRepository.save(user)).thenReturn(user);
         when(userProfileMapper.toUserProfileResponse(user)).thenReturn(profileResponse(user));
 
-        userProfileService.updateCurrentProfile(new UpdateUserProfileRequest("Renamed User", null));
+        userProfileService.deleteAvatar();
 
-        assertThat(user.getAvatarUrl()).isEqualTo("https://cdn.example.com/existing.png");
+        verify(avatarStorage, never()).deleteByKey(any());
+        assertThat(user.getAvatarUrl()).isNull();
+    }
+
+    @Test
+    @DisplayName("Should return avatar resource by user id")
+    void shouldReturnAvatarResourceByUserId() {
+        UUID userId = UUID.randomUUID();
+        Resource resource = new ByteArrayResource(new byte[] {1, 2, 3});
+
+        when(avatarStorage.loadByUserId(userId)).thenReturn(Optional.of(resource));
+
+        assertThat(userProfileService.getAvatarResource(userId)).contains(resource);
     }
 
     @Test
@@ -189,5 +252,19 @@ class UserProfileServiceTest {
                 user.getCreatedAt(),
                 user.getUpdatedAt()
         );
+    }
+
+    private static byte[] minimalPngBytes() {
+        return new byte[] {
+                (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+                0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+                0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+                0x08, 0x06, 0x00, 0x00, 0x00, (byte) 0x1F, (byte) 0x15, (byte) 0xC4,
+                (byte) 0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
+                0x54, 0x78, (byte) 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+                0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, (byte) 0xB4, 0x00,
+                0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, (byte) 0xAE,
+                0x42, 0x60, (byte) 0x82
+        };
     }
 }
