@@ -142,6 +142,33 @@ class UsageLogSpecificationTest {
     }
 
     @Test
+    @DisplayName("Should return all organizations when optional organization filter is null")
+    void shouldReturnAllOrganizationsWhenOptionalFilterIsNull() {
+        List<UsageLog> results = usageLogRepository.findAll(
+                UsageLogSpecification.withOptionalOrganization(null)
+        );
+
+        assertThat(results)
+                .extracting(UsageLog::getId)
+                .contains(successLog.getId(), rateLimitedLog.getId(), otherOrgLog.getId());
+    }
+
+    @Test
+    @DisplayName("Should restrict results when optional organization filter is provided")
+    void shouldFilterByOptionalOrganization() {
+        List<UsageLog> results = usageLogRepository.findAll(
+                UsageLogSpecification.withOptionalOrganization(organizationB.getId())
+        );
+
+        assertThat(results)
+                .extracting(log -> log.getOrganization().getId())
+                .containsOnly(organizationB.getId());
+        assertThat(results)
+                .extracting(UsageLog::getId)
+                .contains(otherOrgLog.getId());
+    }
+
+    @Test
     @DisplayName("Should filter by service, consumer, API key, status, rate limit, method, and error code")
     void shouldApplySearchCriteriaFilters() {
         assertThat(findByCriteria(
