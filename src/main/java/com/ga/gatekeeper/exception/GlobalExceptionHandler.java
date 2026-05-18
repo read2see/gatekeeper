@@ -36,6 +36,8 @@ public class GlobalExceptionHandler {
     private static final String SELF_REACTIVATION_FORBIDDEN_MESSAGE = "Self-reactivation requires admin assistance";
     private static final String DUPLICATE_MEMBERSHIP_MESSAGE = "User is already a member of this organization";
     private static final String LAST_ORGANIZATION_OWNER_MESSAGE = "Cannot remove or demote the last organization owner";
+    private static final String LAST_PLATFORM_ADMIN_MESSAGE = "Cannot remove the last platform administrator";
+    private static final String PLATFORM_ROLE_ASSIGNMENT_NOT_FOUND_MESSAGE = "Platform role assignment not found";
     private static final String SELF_MEMBERSHIP_REMOVAL_FORBIDDEN_MESSAGE = "You cannot remove your own membership";
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -210,7 +212,6 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(body);
     }
 
-
     @ExceptionHandler(SelfReactivationForbiddenException.class)
     public ResponseEntity<ErrorResponse> handleSelfReactivationForbidden(
             SelfReactivationForbiddenException ex,
@@ -283,6 +284,52 @@ public class GlobalExceptionHandler {
                 fieldErrors
         );
         return ResponseEntity.badRequest().body(body);
+    }
+
+    @ExceptionHandler(InvalidPlatformRoleException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidPlatformRole(
+            InvalidPlatformRoleException ex,
+            HttpServletRequest request
+    ) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        fieldErrors.put("role_code", ex.getMessage());
+
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                ex.getMessage(),
+                request.getRequestURI(),
+                fieldErrors
+        );
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    @ExceptionHandler(LastPlatformAdminException.class)
+    public ResponseEntity<ErrorResponse> handleLastPlatformAdmin(
+            LastPlatformAdminException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                LAST_PLATFORM_ADMIN_MESSAGE,
+                request.getRequestURI()
+        );
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    @ExceptionHandler(PlatformRoleAssignmentNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handlePlatformRoleAssignmentNotFound(
+            PlatformRoleAssignmentNotFoundException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.NOT_FOUND.value(),
+                HttpStatus.NOT_FOUND.getReasonPhrase(),
+                PLATFORM_ROLE_ASSIGNMENT_NOT_FOUND_MESSAGE,
+                request.getRequestURI()
+        );
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
     }
 
     @ExceptionHandler(MembershipNotFoundException.class)
