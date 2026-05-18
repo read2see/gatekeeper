@@ -17,10 +17,14 @@ import com.ga.gatekeeper.model.Role;
 import com.ga.gatekeeper.model.User;
 import com.ga.gatekeeper.repository.ApiConsumerRepository;
 import com.ga.gatekeeper.repository.ApiKeyRepository;
+import com.ga.gatekeeper.repository.ApiRateLimitPolicyRepository;
 import com.ga.gatekeeper.repository.ApiServiceRepository;
 import com.ga.gatekeeper.repository.MembershipRepository;
 import com.ga.gatekeeper.repository.OrganizationRepository;
+import com.ga.gatekeeper.repository.RateLimitCounterRepository;
+import com.ga.gatekeeper.repository.RouteRuleRepository;
 import com.ga.gatekeeper.repository.RoleRepository;
+import com.ga.gatekeeper.repository.UsageLogRepository;
 import com.ga.gatekeeper.seed.OrganizationRoleSeeder;
 import com.ga.gatekeeper.specification.MembershipSpecification;
 import com.ga.gatekeeper.specification.OrganizationSpecification;
@@ -43,6 +47,10 @@ public class OrganizationService {
     private final ApiConsumerRepository apiConsumerRepository;
     private final ApiServiceRepository apiServiceRepository;
     private final ApiKeyRepository apiKeyRepository;
+    private final ApiRateLimitPolicyRepository apiRateLimitPolicyRepository;
+    private final RateLimitCounterRepository rateLimitCounterRepository;
+    private final RouteRuleRepository routeRuleRepository;
+    private final UsageLogRepository usageLogRepository;
     private final RoleRepository roleRepository;
     private final RoleAssignmentValidator roleAssignmentValidator;
     private final OrganizationMapper organizationMapper;
@@ -54,6 +62,10 @@ public class OrganizationService {
             ApiConsumerRepository apiConsumerRepository,
             ApiServiceRepository apiServiceRepository,
             ApiKeyRepository apiKeyRepository,
+            ApiRateLimitPolicyRepository apiRateLimitPolicyRepository,
+            RateLimitCounterRepository rateLimitCounterRepository,
+            RouteRuleRepository routeRuleRepository,
+            UsageLogRepository usageLogRepository,
             RoleRepository roleRepository,
             RoleAssignmentValidator roleAssignmentValidator,
             OrganizationMapper organizationMapper
@@ -64,6 +76,10 @@ public class OrganizationService {
         this.apiConsumerRepository = apiConsumerRepository;
         this.apiServiceRepository = apiServiceRepository;
         this.apiKeyRepository = apiKeyRepository;
+        this.apiRateLimitPolicyRepository = apiRateLimitPolicyRepository;
+        this.rateLimitCounterRepository = rateLimitCounterRepository;
+        this.routeRuleRepository = routeRuleRepository;
+        this.usageLogRepository = usageLogRepository;
         this.roleRepository = roleRepository;
         this.roleAssignmentValidator = roleAssignmentValidator;
         this.organizationMapper = organizationMapper;
@@ -191,6 +207,31 @@ public class OrganizationService {
 
         organization = organizationRepository.save(organization);
         return new OrganizationWithRole(organization, membership.getRole().getCode());
+    }
+
+    @Transactional
+    public OrganizationWithRole delete(UUID organizationId) {
+        Organization organization = organizationRepository.findById(organizationId)
+                .orElseThrow(OrganizationNotFoundException::new);
+
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_SETTINGS_UPDATE);
+        Membership membership = orgAuthorizationService.requireOrgMembership(organizationId);
+
+        deleteOrganizationData(organizationId);
+
+        return new OrganizationWithRole(organization, membership.getRole().getCode());
+    }
+
+    private void deleteOrganizationData(UUID organizationId) {
+        usageLogRepository.deleteByOrganizationId(organizationId);
+        apiRateLimitPolicyRepository.deleteByOrganizationId(organizationId);
+        rateLimitCounterRepository.deleteByOrganizationId(organizationId);
+        apiKeyRepository.deleteByOrganizationId(organizationId);
+        routeRuleRepository.deleteByOrganizationId(organizationId);
+        apiServiceRepository.deleteByOrganizationId(organizationId);
+        apiConsumerRepository.deleteByOrganizationId(organizationId);
+        membershipRepository.deleteByOrganizationId(organizationId);
+        organizationRepository.deleteById(organizationId);
     }
 
     @Transactional
