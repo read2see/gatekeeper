@@ -5,6 +5,7 @@ import com.ga.gatekeeper.model.AnalyticsTimeBucket;
 import com.ga.gatekeeper.repository.analytics.projection.AnalyticsApiKeyBreakdownProjection;
 import com.ga.gatekeeper.repository.analytics.projection.AnalyticsConsumerBreakdownProjection;
 import com.ga.gatekeeper.repository.analytics.projection.AnalyticsMethodBreakdownProjection;
+import com.ga.gatekeeper.repository.analytics.projection.AnalyticsOrganizationBreakdownProjection;
 import com.ga.gatekeeper.repository.analytics.projection.AnalyticsOverviewProjection;
 import com.ga.gatekeeper.repository.analytics.projection.AnalyticsPathBreakdownProjection;
 import com.ga.gatekeeper.repository.analytics.projection.AnalyticsServiceBreakdownProjection;
@@ -21,6 +22,8 @@ public interface UsageLogAnalyticsRepository {
             AnalyticsFilterCriteria criteria,
             AnalyticsTimeBucket bucket
     );
+
+    List<AnalyticsOrganizationBreakdownProjection> getOrganizationBreakdown(AnalyticsFilterCriteria criteria);
 
     List<AnalyticsServiceBreakdownProjection> getServiceBreakdown(AnalyticsFilterCriteria criteria);
 

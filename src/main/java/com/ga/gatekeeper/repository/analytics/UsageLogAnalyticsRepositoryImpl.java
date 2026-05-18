@@ -7,6 +7,7 @@ import com.ga.gatekeeper.model.HttpMethod;
 import com.ga.gatekeeper.repository.analytics.projection.AnalyticsApiKeyBreakdownProjection;
 import com.ga.gatekeeper.repository.analytics.projection.AnalyticsConsumerBreakdownProjection;
 import com.ga.gatekeeper.repository.analytics.projection.AnalyticsMethodBreakdownProjection;
+import com.ga.gatekeeper.repository.analytics.projection.AnalyticsOrganizationBreakdownProjection;
 import com.ga.gatekeeper.repository.analytics.projection.AnalyticsOverviewProjection;
 import com.ga.gatekeeper.repository.analytics.projection.AnalyticsPathBreakdownProjection;
 import com.ga.gatekeeper.repository.analytics.projection.AnalyticsServiceBreakdownProjection;
@@ -95,6 +96,37 @@ public class UsageLogAnalyticsRepositoryImpl implements UsageLogAnalyticsReposit
                         toDouble(row[2]),
                         toLong(row[3]),
                         toLong(row[4])
+                ))
+                .toList();
+    }
+
+    @Override
+    public List<AnalyticsOrganizationBreakdownProjection> getOrganizationBreakdown(AnalyticsFilterCriteria criteria) {
+        String sql = """
+                SELECT
+                  ul.organization_id AS organization_id,
+                  o.name AS organization_name,
+                """ + BREAKDOWN_METRICS_SELECT + """
+                FROM usage_logs ul
+                JOIN organizations o ON o.id = ul.organization_id
+                """ + AnalyticsQuerySupport.sharedWhereClause() + """
+                GROUP BY ul.organization_id, o.name
+                ORDER BY request_count DESC
+                """;
+
+        Query query = entityManager.createNativeQuery(sql);
+        AnalyticsQuerySupport.bindFilterParameters(query, criteria);
+
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = query.getResultList();
+        return rows.stream()
+                .map(row -> new AnalyticsOrganizationBreakdownProjection(
+                        toUuid(row[0]),
+                        (String) row[1],
+                        toLong(row[2]),
+                        toLong(row[3]),
+                        toDouble(row[4]),
+                        toLong(row[5])
                 ))
                 .toList();
     }

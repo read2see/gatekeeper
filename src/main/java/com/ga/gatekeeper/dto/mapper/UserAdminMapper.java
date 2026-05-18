@@ -1,5 +1,6 @@
 package com.ga.gatekeeper.dto.mapper;
 
+import com.ga.gatekeeper.dto.response.admin.UserAdminDetailResponse;
 import com.ga.gatekeeper.dto.response.admin.UserAdminResponse;
 import com.ga.gatekeeper.dto.response.admin.UserMembershipSupportResponse;
 import com.ga.gatekeeper.model.Membership;
@@ -18,6 +19,21 @@ public interface UserAdminMapper {
     UserAdminResponse toUserAdminResponse(User user);
 
     List<UserAdminResponse> toUserAdminResponses(List<User> users);
+
+    default UserAdminDetailResponse toUserAdminDetailResponse(User user, List<String> platformRoleCodes) {
+        UserAdminResponse base = toUserAdminResponse(user);
+        return new UserAdminDetailResponse(
+                base.id(),
+                base.maskedEmail(),
+                base.fullName(),
+                base.active(),
+                base.emailVerified(),
+                base.deletedAt(),
+                base.createdAt(),
+                base.updatedAt(),
+                platformRoleCodes
+        );
+    }
 
     @Mapping(target = "orgId", source = "organization.id")
     @Mapping(target = "orgName", source = "organization.name")

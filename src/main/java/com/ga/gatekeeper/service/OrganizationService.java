@@ -3,6 +3,7 @@ package com.ga.gatekeeper.service;
 import com.ga.gatekeeper.dto.mapper.OrganizationMapper;
 import com.ga.gatekeeper.dto.mapper.PageMetaFactory;
 import com.ga.gatekeeper.dto.response.ListResponse;
+import com.ga.gatekeeper.dto.response.admin.OrganizationAdminDetailResponse;
 import com.ga.gatekeeper.dto.response.organization.OrganizationAdminResponse;
 import com.ga.gatekeeper.dto.response.organization.OrganizationSummaryResponse;
 import com.ga.gatekeeper.exception.DuplicateOrganizationSlugException;
@@ -14,6 +15,9 @@ import com.ga.gatekeeper.model.OrganizationStatus;
 import com.ga.gatekeeper.model.PermissionCodes;
 import com.ga.gatekeeper.model.Role;
 import com.ga.gatekeeper.model.User;
+import com.ga.gatekeeper.repository.ApiConsumerRepository;
+import com.ga.gatekeeper.repository.ApiKeyRepository;
+import com.ga.gatekeeper.repository.ApiServiceRepository;
 import com.ga.gatekeeper.repository.MembershipRepository;
 import com.ga.gatekeeper.repository.OrganizationRepository;
 import com.ga.gatekeeper.repository.RoleRepository;
@@ -36,6 +40,9 @@ public class OrganizationService {
     private final OrgAuthorizationService orgAuthorizationService;
     private final OrganizationRepository organizationRepository;
     private final MembershipRepository membershipRepository;
+    private final ApiConsumerRepository apiConsumerRepository;
+    private final ApiServiceRepository apiServiceRepository;
+    private final ApiKeyRepository apiKeyRepository;
     private final RoleRepository roleRepository;
     private final RoleAssignmentValidator roleAssignmentValidator;
     private final OrganizationMapper organizationMapper;
@@ -44,6 +51,9 @@ public class OrganizationService {
             OrgAuthorizationService orgAuthorizationService,
             OrganizationRepository organizationRepository,
             MembershipRepository membershipRepository,
+            ApiConsumerRepository apiConsumerRepository,
+            ApiServiceRepository apiServiceRepository,
+            ApiKeyRepository apiKeyRepository,
             RoleRepository roleRepository,
             RoleAssignmentValidator roleAssignmentValidator,
             OrganizationMapper organizationMapper
@@ -51,6 +61,9 @@ public class OrganizationService {
         this.orgAuthorizationService = orgAuthorizationService;
         this.organizationRepository = organizationRepository;
         this.membershipRepository = membershipRepository;
+        this.apiConsumerRepository = apiConsumerRepository;
+        this.apiServiceRepository = apiServiceRepository;
+        this.apiKeyRepository = apiKeyRepository;
         this.roleRepository = roleRepository;
         this.roleAssignmentValidator = roleAssignmentValidator;
         this.organizationMapper = organizationMapper;
@@ -133,6 +146,17 @@ public class OrganizationService {
         return new ListResponse<>(items, PageMetaFactory.from(page));
     }
 
+    public OrganizationAdminDetailResponse getForAdmin(UUID organizationId) {
+        Organization organization = requireOrganization(organizationId);
+        return organizationMapper.toOrganizationAdminDetailResponse(
+                organization,
+                membershipRepository.countByOrganizationIdAndStatusNot(organizationId, MembershipStatus.REMOVED),
+                apiConsumerRepository.countByOrganizationId(organizationId),
+                apiServiceRepository.countByOrganizationId(organizationId),
+                apiKeyRepository.countByOrganizationId(organizationId)
+        );
+    }
+
     public OrganizationWithRole get(UUID organizationId) {
         orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_SETTINGS_VIEW);
         Membership membership = orgAuthorizationService.requireOrgMembership(organizationId);
@@ -170,27 +194,25 @@ public class OrganizationService {
     }
 
     @Transactional
-    public OrganizationAdminResponse suspend(UUID organizationId) {
+    public OrganizationAdminResponse updateStatus(UUID organizationId, OrganizationStatus status) {
         Organization organization = requireOrganization(organizationId);
-        if (organization.getStatus() == OrganizationStatus.SUSPENDED) {
+        if (organization.getStatus() == status) {
             return organizationMapper.toOrganizationAdminResponse(organization);
         }
 
-        organization.setStatus(OrganizationStatus.SUSPENDED);
+        organization.setStatus(status);
         organization = organizationRepository.save(organization);
         return organizationMapper.toOrganizationAdminResponse(organization);
     }
 
     @Transactional
-    public OrganizationAdminResponse reactivate(UUID organizationId) {
-        Organization organization = requireOrganization(organizationId);
-        if (organization.getStatus() == OrganizationStatus.ACTIVE) {
-            return organizationMapper.toOrganizationAdminResponse(organization);
-        }
+    public OrganizationAdminResponse suspend(UUID organizationId) {
+        return updateStatus(organizationId, OrganizationStatus.SUSPENDED);
+    }
 
-        organization.setStatus(OrganizationStatus.ACTIVE);
-        organization = organizationRepository.save(organization);
-        return organizationMapper.toOrganizationAdminResponse(organization);
+    @Transactional
+    public OrganizationAdminResponse reactivate(UUID organizationId) {
+        return updateStatus(organizationId, OrganizationStatus.ACTIVE);
     }
 
     private Organization requireOrganization(UUID organizationId) {

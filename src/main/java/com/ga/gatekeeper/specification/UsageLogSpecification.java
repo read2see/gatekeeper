@@ -20,6 +20,15 @@ public final class UsageLogSpecification {
                 criteriaBuilder.equal(root.get("organization").get("id"), organizationId);
     }
 
+    public static Specification<UsageLog> withOptionalOrganization(UUID organizationId) {
+        return (root, query, criteriaBuilder) -> {
+            if (organizationId == null) {
+                return criteriaBuilder.conjunction();
+            }
+            return criteriaBuilder.equal(root.get("organization").get("id"), organizationId);
+        };
+    }
+
     public static Specification<UsageLog> withSearchCriteria(
             UUID apiServiceId,
             UUID apiConsumerId,
