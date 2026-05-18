@@ -94,14 +94,14 @@ public class ApiConsumerService {
 
     public ApiConsumer get(UUID organizationId, UUID consumerId) {
         orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_API_CONSUMERS_VIEW);
-        return requireVisibleConsumer(organizationId, consumerId);
+        return requireConsumerInOrganization(organizationId, consumerId);
     }
 
     @Transactional
     public ApiConsumer update(UUID organizationId, UUID consumerId, String name, ApiConsumerType type) {
         orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_API_CONSUMERS_UPDATE);
 
-        ApiConsumer apiConsumer = requireMutableConsumer(organizationId, consumerId);
+        ApiConsumer apiConsumer = requireConsumerInOrganization(organizationId, consumerId);
 
         if (name != null && !name.isBlank()) {
             apiConsumer.setName(name);
@@ -121,7 +121,7 @@ public class ApiConsumerService {
                 : PermissionCodes.ORG_API_CONSUMERS_UPDATE;
         orgAuthorizationService.requireOrgPermission(organizationId, permission);
 
-        ApiConsumer apiConsumer = requireMutableConsumer(organizationId, consumerId);
+        ApiConsumer apiConsumer = requireStatusMutableConsumer(organizationId, consumerId);
         validateStatusTransition(apiConsumer.getStatus(), targetStatus);
         apiConsumer.setStatus(targetStatus);
 
@@ -133,18 +133,12 @@ public class ApiConsumerService {
         return updateStatus(organizationId, consumerId, ApiConsumerStatus.ARCHIVED);
     }
 
-    private ApiConsumer requireVisibleConsumer(UUID organizationId, UUID consumerId) {
-        ApiConsumer apiConsumer = apiConsumerRepository.findByIdAndOrganizationId(consumerId, organizationId)
+    private ApiConsumer requireConsumerInOrganization(UUID organizationId, UUID consumerId) {
+        return apiConsumerRepository.findByIdAndOrganizationId(consumerId, organizationId)
                 .orElseThrow(ApiConsumerNotFoundException::new);
-
-        if (apiConsumer.getStatus() == ApiConsumerStatus.ARCHIVED) {
-            throw new ApiConsumerNotFoundException();
-        }
-
-        return apiConsumer;
     }
 
-    private ApiConsumer requireMutableConsumer(UUID organizationId, UUID consumerId) {
+    private ApiConsumer requireStatusMutableConsumer(UUID organizationId, UUID consumerId) {
         ApiConsumer apiConsumer = apiConsumerRepository.findByIdAndOrganizationId(consumerId, organizationId)
                 .orElseThrow(ApiConsumerNotFoundException::new);
 
