@@ -129,6 +129,21 @@ class ApiKeyIntegrationTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403));
 
+        mockMvc.perform(patch(
+                        "/api/organizations/{organizationId}/services/{serviceId}/api-keys/{keyId}/scopes",
+                        organizationId,
+                        serviceId,
+                        apiKeyId)
+                        .cookie(viewerCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "scopes": ["api.write"]
+                                }
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+
         mockMvc.perform(delete(
                         "/api/organizations/{organizationId}/services/{serviceId}/api-keys/{keyId}",
                         organizationId,
@@ -203,6 +218,131 @@ class ApiKeyIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.key").value(notNullValue()))
                 .andExpect(jsonPath("$.name").value("Owner Key"));
+    }
+
+    @Test
+    @DisplayName("Should allow ORG_OWNER to update API key scopes")
+    void shouldAllowOwnerToUpdateApiKeyScopes() throws Exception {
+        Cookie ownerCookie = loginUser("api-key-scope-owner@example.com");
+        UUID organizationId = createOrganization(ownerCookie, "Api Key Scope Owner Org", "api-key-scope-owner-org");
+        UUID consumerId = createApiConsumer(ownerCookie, organizationId, "Scope Owner Consumer", "INTERNAL");
+        UUID serviceId = createApiService(ownerCookie, organizationId, "Scope Owner Service", "api-key-scope-owner-service");
+        UUID apiKeyId = createApiKey(ownerCookie, organizationId, serviceId, consumerId, "Scope Owner Key", "api.read");
+
+        mockMvc.perform(patch(
+                        "/api/organizations/{organizationId}/services/{serviceId}/api-keys/{keyId}/scopes",
+                        organizationId,
+                        serviceId,
+                        apiKeyId)
+                        .cookie(ownerCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "scopes": ["transactions.read", "transactions.write"]
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.key_prefix").value(notNullValue()))
+                .andExpect(jsonPath("$.key").doesNotExist())
+                .andExpect(jsonPath("$.scopes", hasSize(2)))
+                .andExpect(jsonPath("$.scopes[0]").value("transactions.read"))
+                .andExpect(jsonPath("$.scopes[1]").value("transactions.write"));
+    }
+
+    @Test
+    @DisplayName("Should allow ORG_DEVELOPER to update API key scopes")
+    void shouldAllowDeveloperToUpdateApiKeyScopes() throws Exception {
+        Cookie ownerCookie = loginUser("api-key-scope-dev-owner@example.com");
+        Cookie developerCookie = loginUser("api-key-scope-developer@example.com");
+        UUID organizationId = createOrganization(ownerCookie, "Api Key Scope Dev Org", "api-key-scope-dev-org");
+        addOrgMember("api-key-scope-developer@example.com", organizationId, OrganizationRoleSeeder.ORG_DEVELOPER_CODE);
+        UUID consumerId = createApiConsumer(ownerCookie, organizationId, "Scope Dev Consumer", "INTERNAL");
+        UUID serviceId = createApiService(ownerCookie, organizationId, "Scope Dev Service", "api-key-scope-dev-service");
+        UUID apiKeyId = createApiKey(ownerCookie, organizationId, serviceId, consumerId, "Scope Dev Key", "api.read");
+
+        mockMvc.perform(patch(
+                        "/api/organizations/{organizationId}/services/{serviceId}/api-keys/{keyId}/scopes",
+                        organizationId,
+                        serviceId,
+                        apiKeyId)
+                        .cookie(developerCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "scopes": ["transactions.read", "transactions.write"]
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.key_prefix").value(notNullValue()))
+                .andExpect(jsonPath("$.key").doesNotExist())
+                .andExpect(jsonPath("$.scopes", hasSize(2)))
+                .andExpect(jsonPath("$.scopes[0]").value("transactions.read"))
+                .andExpect(jsonPath("$.scopes[1]").value("transactions.write"));
+    }
+
+    @Test
+    @DisplayName("Should reject scope update for revoked API key")
+    void shouldRejectScopeUpdateForRevokedKey() throws Exception {
+        Cookie ownerCookie = loginUser("api-key-scope-revoked@example.com");
+        UUID organizationId = createOrganization(ownerCookie, "Api Key Scope Revoked Org", "api-key-scope-revoked-org");
+        UUID consumerId = createApiConsumer(ownerCookie, organizationId, "Scope Revoked Consumer", "INTERNAL");
+        UUID serviceId = createApiService(ownerCookie, organizationId, "Scope Revoked Service", "api-key-scope-revoked-service");
+        UUID apiKeyId = createApiKey(ownerCookie, organizationId, serviceId, consumerId, "Scope Revoked Key", "api.read");
+
+        mockMvc.perform(patch(
+                        "/api/organizations/{organizationId}/services/{serviceId}/api-keys/{keyId}/status",
+                        organizationId,
+                        serviceId,
+                        apiKeyId)
+                        .cookie(ownerCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "status": "REVOKED"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REVOKED"));
+
+        mockMvc.perform(patch(
+                        "/api/organizations/{organizationId}/services/{serviceId}/api-keys/{keyId}/scopes",
+                        organizationId,
+                        serviceId,
+                        apiKeyId)
+                        .cookie(ownerCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "scopes": ["transactions.read"]
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    @DisplayName("Should reject empty scopes on API key scope update")
+    void shouldRejectEmptyScopesOnUpdate() throws Exception {
+        Cookie ownerCookie = loginUser("api-key-scope-empty@example.com");
+        UUID organizationId = createOrganization(ownerCookie, "Api Key Scope Empty Org", "api-key-scope-empty-org");
+        UUID consumerId = createApiConsumer(ownerCookie, organizationId, "Scope Empty Consumer", "INTERNAL");
+        UUID serviceId = createApiService(ownerCookie, organizationId, "Scope Empty Service", "api-key-scope-empty-service");
+        UUID apiKeyId = createApiKey(ownerCookie, organizationId, serviceId, consumerId, "Scope Empty Key", "api.read");
+
+        mockMvc.perform(patch(
+                        "/api/organizations/{organizationId}/services/{serviceId}/api-keys/{keyId}/scopes",
+                        organizationId,
+                        serviceId,
+                        apiKeyId)
+                        .cookie(ownerCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "scopes": []
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.field_errors.scopes").exists());
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.ga.gatekeeper.controller;
 
 import com.ga.gatekeeper.dto.mapper.ApiKeyMapper;
 import com.ga.gatekeeper.dto.request.apikey.CreateApiKeyRequest;
+import com.ga.gatekeeper.dto.request.apikey.UpdateApiKeyScopesRequest;
 import com.ga.gatekeeper.dto.request.apikey.UpdateApiKeyStatusRequest;
 import com.ga.gatekeeper.dto.response.ApiResponse;
 import com.ga.gatekeeper.dto.response.ListResponse;
@@ -102,6 +103,21 @@ public class ApiKeyController {
                 serviceId,
                 keyId,
                 request.status()
+        ));
+    }
+
+    @PatchMapping("/{keyId}/scopes")
+    public ApiKeyResponse updateScopes(
+            @PathVariable UUID organizationId,
+            @PathVariable UUID serviceId,
+            @PathVariable UUID keyId,
+            @Valid @RequestBody UpdateApiKeyScopesRequest request
+    ) {
+        return apiKeyMapper.toApiKeyResponse(apiKeyService.updateScopes(
+                organizationId,
+                serviceId,
+                keyId,
+                request.scopes()
         ));
     }
 
