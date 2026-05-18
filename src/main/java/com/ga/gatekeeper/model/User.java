@@ -44,6 +44,9 @@ public class User {
     private boolean emailVerified = false;
 
     @Column
+    private String avatarUrl;
+
+    @Column
     private LocalDateTime deletedAt;
 
     @CreationTimestamp
