@@ -21,6 +21,7 @@ import com.ga.gatekeeper.repository.ApiConsumerRepository;
 import com.ga.gatekeeper.repository.ApiKeyRepository;
 import com.ga.gatekeeper.repository.ApiServiceRepository;
 import com.ga.gatekeeper.specification.ApiKeySpecification;
+import com.ga.gatekeeper.util.PageableSortMapper;
 import com.ga.gatekeeper.util.TokenGenerator;
 import jakarta.transaction.Transactional;
 import org.springframework.data.domain.Page;
@@ -31,6 +32,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -40,6 +42,13 @@ public class ApiKeyService {
 
     private static final String KEY_PREFIX = "gk_live_";
     private static final int LOOKUP_PREFIX_LENGTH = 12;
+    private static final Map<String, String> SORT_PROPERTY_ALIASES = PageableSortMapper.withTimestampAliases(Map.ofEntries(
+            Map.entry("key_prefix", "keyPrefix"),
+            Map.entry("expires", "expiresAt"),
+            Map.entry("expires_at", "expiresAt"),
+            Map.entry("last_used", "lastUsedAt"),
+            Map.entry("last_used_at", "lastUsedAt")
+    ));
 
     private final OrgAuthorizationService orgAuthorizationService;
     private final ApiServiceRepository apiServiceRepository;
@@ -119,7 +128,7 @@ public class ApiKeyService {
                 .and(ApiKeySpecification.withSearchCriteria(id, name, status))
                 .and(ApiKeySpecification.withGeneralSearch(search));
 
-        Page<ApiKey> page = apiKeyRepository.findAll(spec, pageable);
+        Page<ApiKey> page = apiKeyRepository.findAll(spec, PageableSortMapper.map(pageable, SORT_PROPERTY_ALIASES));
         List<ApiKeyResponse> items = apiKeyMapper.toApiKeyResponses(page.getContent());
 
         return new ListResponse<>(items, PageMetaFactory.from(page));

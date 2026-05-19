@@ -5,7 +5,7 @@ import java.util.UUID;
 
 public record UserAdminResponse(
         UUID id,
-        String maskedEmail,
+        String email,
         String fullName,
         boolean active,
         boolean emailVerified,

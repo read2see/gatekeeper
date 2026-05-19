@@ -10,6 +10,7 @@ import com.ga.gatekeeper.model.PermissionCodes;
 import com.ga.gatekeeper.model.UsageLog;
 import com.ga.gatekeeper.repository.UsageLogRepository;
 import com.ga.gatekeeper.specification.UsageLogSpecification;
+import com.ga.gatekeeper.util.PageableSortMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -19,10 +20,22 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
 public class PlatformUsageLogService {
+
+    private static final Map<String, String> SORT_PROPERTY_ALIASES = PageableSortMapper.withTimestampAliases(Map.ofEntries(
+            Map.entry("status", "statusCode"),
+            Map.entry("status_code", "statusCode"),
+            Map.entry("response_time", "responseTimeMs"),
+            Map.entry("response_time_ms", "responseTimeMs"),
+            Map.entry("rate_limited", "rateLimited"),
+            Map.entry("client_ip", "clientIp"),
+            Map.entry("user_agent", "userAgent"),
+            Map.entry("error_code", "errorCode")
+    ));
 
     private final PermissionService permissionService;
     private final UsageLogRepository usageLogRepository;
@@ -70,7 +83,7 @@ public class PlatformUsageLogService {
                 ))
                 .and(UsageLogSpecification.withGeneralSearch(search));
 
-        Page<UsageLog> page = usageLogRepository.findAll(spec, pageable);
+        Page<UsageLog> page = usageLogRepository.findAll(spec, PageableSortMapper.map(pageable, SORT_PROPERTY_ALIASES));
         List<PlatformUsageLogResponse> items = usageLogMapper.toPlatformUsageLogResponses(page.getContent());
 
         return new ListResponse<>(items, PageMetaFactory.from(page));

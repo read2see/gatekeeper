@@ -17,13 +17,18 @@ import com.ga.gatekeeper.model.Role;
 import com.ga.gatekeeper.model.User;
 import com.ga.gatekeeper.repository.ApiConsumerRepository;
 import com.ga.gatekeeper.repository.ApiKeyRepository;
+import com.ga.gatekeeper.repository.ApiRateLimitPolicyRepository;
 import com.ga.gatekeeper.repository.ApiServiceRepository;
 import com.ga.gatekeeper.repository.MembershipRepository;
 import com.ga.gatekeeper.repository.OrganizationRepository;
+import com.ga.gatekeeper.repository.RateLimitCounterRepository;
+import com.ga.gatekeeper.repository.RouteRuleRepository;
 import com.ga.gatekeeper.repository.RoleRepository;
+import com.ga.gatekeeper.repository.UsageLogRepository;
 import com.ga.gatekeeper.seed.OrganizationRoleSeeder;
 import com.ga.gatekeeper.specification.MembershipSpecification;
 import com.ga.gatekeeper.specification.OrganizationSpecification;
+import com.ga.gatekeeper.util.PageableSortMapper;
 import com.ga.gatekeeper.util.SlugUtils;
 import jakarta.transaction.Transactional;
 import org.springframework.data.domain.Page;
@@ -32,10 +37,26 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
 public class OrganizationService {
+
+    private static final Map<String, String> ORGANIZATION_SORT_PROPERTY_ALIASES = PageableSortMapper.withTimestampAliases(Map.of());
+    private static final Map<String, String> MEMBERSHIP_ORGANIZATION_SORT_PROPERTY_ALIASES = Map.ofEntries(
+            Map.entry("created", "organization.createdAt"),
+            Map.entry("created_at", "organization.createdAt"),
+            Map.entry("updated", "organization.updatedAt"),
+            Map.entry("updated_at", "organization.updatedAt"),
+            Map.entry("name", "organization.name"),
+            Map.entry("slug", "organization.slug"),
+            Map.entry("status", "organization.status"),
+            Map.entry("role", "role.code"),
+            Map.entry("role_code", "role.code"),
+            Map.entry("joined", "joinedAt"),
+            Map.entry("joined_at", "joinedAt")
+    );
 
     private final OrgAuthorizationService orgAuthorizationService;
     private final OrganizationRepository organizationRepository;
@@ -43,6 +64,10 @@ public class OrganizationService {
     private final ApiConsumerRepository apiConsumerRepository;
     private final ApiServiceRepository apiServiceRepository;
     private final ApiKeyRepository apiKeyRepository;
+    private final ApiRateLimitPolicyRepository apiRateLimitPolicyRepository;
+    private final RateLimitCounterRepository rateLimitCounterRepository;
+    private final RouteRuleRepository routeRuleRepository;
+    private final UsageLogRepository usageLogRepository;
     private final RoleRepository roleRepository;
     private final RoleAssignmentValidator roleAssignmentValidator;
     private final OrganizationMapper organizationMapper;
@@ -54,6 +79,10 @@ public class OrganizationService {
             ApiConsumerRepository apiConsumerRepository,
             ApiServiceRepository apiServiceRepository,
             ApiKeyRepository apiKeyRepository,
+            ApiRateLimitPolicyRepository apiRateLimitPolicyRepository,
+            RateLimitCounterRepository rateLimitCounterRepository,
+            RouteRuleRepository routeRuleRepository,
+            UsageLogRepository usageLogRepository,
             RoleRepository roleRepository,
             RoleAssignmentValidator roleAssignmentValidator,
             OrganizationMapper organizationMapper
@@ -64,6 +93,10 @@ public class OrganizationService {
         this.apiConsumerRepository = apiConsumerRepository;
         this.apiServiceRepository = apiServiceRepository;
         this.apiKeyRepository = apiKeyRepository;
+        this.apiRateLimitPolicyRepository = apiRateLimitPolicyRepository;
+        this.rateLimitCounterRepository = rateLimitCounterRepository;
+        this.routeRuleRepository = routeRuleRepository;
+        this.usageLogRepository = usageLogRepository;
         this.roleRepository = roleRepository;
         this.roleAssignmentValidator = roleAssignmentValidator;
         this.organizationMapper = organizationMapper;
@@ -117,7 +150,10 @@ public class OrganizationService {
                 ))
                 .and(MembershipSpecification.withGeneralSearchForUserOrganizations(search));
 
-        Page<Membership> page = membershipRepository.findAll(spec, pageable);
+        Page<Membership> page = membershipRepository.findAll(
+                spec,
+                PageableSortMapper.map(pageable, MEMBERSHIP_ORGANIZATION_SORT_PROPERTY_ALIASES)
+        );
         List<OrganizationSummaryResponse> items = page.getContent().stream()
                 .map(membership -> organizationMapper.toOrganizationSummaryResponse(
                         new OrganizationWithRole(membership.getOrganization(), membership.getRole().getCode())
@@ -138,7 +174,10 @@ public class OrganizationService {
         Specification<Organization> spec = OrganizationSpecification.withSearchCriteria(id, name, slug, status)
                 .and(OrganizationSpecification.withGeneralSearch(search));
 
-        Page<Organization> page = organizationRepository.findAll(spec, pageable);
+        Page<Organization> page = organizationRepository.findAll(
+                spec,
+                PageableSortMapper.map(pageable, ORGANIZATION_SORT_PROPERTY_ALIASES)
+        );
         List<OrganizationAdminResponse> items = page.getContent().stream()
                 .map(organizationMapper::toOrganizationAdminResponse)
                 .toList();
@@ -191,6 +230,31 @@ public class OrganizationService {
 
         organization = organizationRepository.save(organization);
         return new OrganizationWithRole(organization, membership.getRole().getCode());
+    }
+
+    @Transactional
+    public OrganizationWithRole delete(UUID organizationId) {
+        Organization organization = organizationRepository.findById(organizationId)
+                .orElseThrow(OrganizationNotFoundException::new);
+
+        orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_SETTINGS_UPDATE);
+        Membership membership = orgAuthorizationService.requireOrgMembership(organizationId);
+
+        deleteOrganizationData(organizationId);
+
+        return new OrganizationWithRole(organization, membership.getRole().getCode());
+    }
+
+    private void deleteOrganizationData(UUID organizationId) {
+        usageLogRepository.deleteByOrganizationId(organizationId);
+        apiRateLimitPolicyRepository.deleteByOrganizationId(organizationId);
+        rateLimitCounterRepository.deleteByOrganizationId(organizationId);
+        apiKeyRepository.deleteByOrganizationId(organizationId);
+        routeRuleRepository.deleteByOrganizationId(organizationId);
+        apiServiceRepository.deleteByOrganizationId(organizationId);
+        apiConsumerRepository.deleteByOrganizationId(organizationId);
+        membershipRepository.deleteByOrganizationId(organizationId);
+        organizationRepository.deleteById(organizationId);
     }
 
     @Transactional

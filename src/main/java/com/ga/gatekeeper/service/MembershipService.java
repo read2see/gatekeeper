@@ -23,6 +23,7 @@ import com.ga.gatekeeper.repository.RoleRepository;
 import com.ga.gatekeeper.repository.UserRepository;
 import com.ga.gatekeeper.seed.OrganizationRoleSeeder;
 import com.ga.gatekeeper.specification.MembershipSpecification;
+import com.ga.gatekeeper.util.PageableSortMapper;
 import jakarta.transaction.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -30,10 +31,22 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
 public class MembershipService {
+
+    private static final Map<String, String> SORT_PROPERTY_ALIASES = Map.ofEntries(
+            Map.entry("created", "joinedAt"),
+            Map.entry("created_at", "joinedAt"),
+            Map.entry("joined", "joinedAt"),
+            Map.entry("joined_at", "joinedAt"),
+            Map.entry("email", "user.email"),
+            Map.entry("full_name", "user.fullName"),
+            Map.entry("role", "role.code"),
+            Map.entry("role_code", "role.code")
+    );
 
     private final OrgAuthorizationService orgAuthorizationService;
     private final OrganizationRepository organizationRepository;
@@ -87,7 +100,7 @@ public class MembershipService {
                 ))
                 .and(MembershipSpecification.withGeneralSearchForOrganizationMembers(search));
 
-        Page<Membership> page = membershipRepository.findAll(spec, pageable);
+        Page<Membership> page = membershipRepository.findAll(spec, PageableSortMapper.map(pageable, SORT_PROPERTY_ALIASES));
         List<MembershipResponse> items = page.getContent().stream()
                 .map(membershipMapper::toMembershipResponse)
                 .toList();

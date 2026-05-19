@@ -18,4 +18,6 @@ public interface ApiKeyRepository extends JpaRepository<ApiKey, UUID>, JpaSpecif
     List<ApiKey> findByKeyPrefixAndStatus(String keyPrefix, ApiKeyStatus status);
 
     long countByOrganizationId(UUID organizationId);
+
+    void deleteByOrganizationId(UUID organizationId);
 }

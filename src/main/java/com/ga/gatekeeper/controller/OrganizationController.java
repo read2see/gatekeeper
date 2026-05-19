@@ -13,6 +13,7 @@ import com.ga.gatekeeper.util.Responses;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -77,6 +78,13 @@ public class OrganizationController {
     ) {
         return organizationMapper.toOrganizationResponse(
                 organizationService.update(organizationId, request.name(), request.slug())
+        );
+    }
+
+    @DeleteMapping("/{organizationId}")
+    public OrganizationResponse delete(@PathVariable UUID organizationId) {
+        return organizationMapper.toOrganizationResponse(
+                organizationService.delete(organizationId)
         );
     }
 }

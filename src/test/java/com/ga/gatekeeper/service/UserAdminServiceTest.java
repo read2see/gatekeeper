@@ -172,7 +172,7 @@ class UserAdminServiceTest {
     private static UserAdminResponse adminResponse(User user, boolean active) {
         return new UserAdminResponse(
                 user.getId(),
-                "a***@example.com",
+                user.getEmail(),
                 user.getFullName(),
                 active,
                 user.isEmailVerified(),

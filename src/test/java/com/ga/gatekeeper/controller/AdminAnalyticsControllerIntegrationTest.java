@@ -22,9 +22,12 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
@@ -221,6 +224,41 @@ class AdminAnalyticsControllerIntegrationTest {
                         .param("organization_id", organizationAId.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.points[0].request_count").value(1));
+    }
+
+    @Test
+    @DisplayName("Should accept browser ISO instant date filters on all admin analytics endpoints")
+    void shouldAcceptIsoInstantDateFiltersOnAdminAnalyticsEndpoints() throws Exception {
+        stubUpstreamSuccess("/v1/transactions/instant-range", "{\"status\":\"ok\"}");
+        proxyGateway(orgASlug, "/v1/transactions/instant-range", apiKeyA);
+
+        String createdFrom = Instant.now().minus(1, ChronoUnit.DAYS).toString();
+        String createdTo = Instant.now().plus(1, ChronoUnit.DAYS).toString();
+
+        for (String path : new String[]{
+                "/api/admin/analytics/overview",
+                "/api/admin/analytics/timeseries",
+                "/api/admin/analytics/breakdown/api-keys",
+                "/api/admin/analytics/breakdown/consumers",
+                "/api/admin/analytics/breakdown/services",
+                "/api/admin/analytics/breakdown/organizations",
+                "/api/admin/analytics/breakdown/top-paths",
+                "/api/admin/analytics/breakdown/slowest-paths",
+                "/api/admin/analytics/breakdown/status-codes"
+        }) {
+            MockHttpServletRequestBuilder request = get(path)
+                    .cookie(platformAdminCookie)
+                    .param("organization_id", organizationAId.toString())
+                    .param("created_from", createdFrom)
+                    .param("created_to", createdTo);
+
+            if (path.endsWith("/timeseries")) {
+                request.param("bucket", "HOUR");
+            }
+
+            mockMvc.perform(request)
+                    .andExpect(status().isOk());
+        }
     }
 
     @Test

@@ -432,7 +432,8 @@ class AdminPlatformAccessMatrixTest {
             mockMvc.perform(post("/api/admin/users/{userId}/suspend", regressionUser.getId()).cookie(platformAdminCookie))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.active").value(false))
-                    .andExpect(jsonPath("$.data.masked_email").value(notNullValue()));
+                    .andExpect(jsonPath("$.data.email").value(notNullValue()))
+                    .andExpect(jsonPath("$.data.masked_email").doesNotExist());
 
             mockMvc.perform(post("/api/admin/users/{userId}/reactivate", regressionUser.getId()).cookie(platformAdminCookie))
                     .andExpect(status().isOk())

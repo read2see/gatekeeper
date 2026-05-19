@@ -161,14 +161,16 @@ class ApiConsumerServiceTest {
     }
 
     @Test
-    @DisplayName("Should treat archived consumer as not found on get")
-    void shouldHideArchivedConsumerOnGet() {
+    @DisplayName("Should get archived consumer by id")
+    void shouldGetArchivedConsumer() {
         apiConsumer.setStatus(ApiConsumerStatus.ARCHIVED);
         when(apiConsumerRepository.findByIdAndOrganizationId(consumerId, organizationId))
                 .thenReturn(Optional.of(apiConsumer));
 
-        assertThatThrownBy(() -> apiConsumerService.get(organizationId, consumerId))
-                .isInstanceOf(ApiConsumerNotFoundException.class);
+        ApiConsumer result = apiConsumerService.get(organizationId, consumerId);
+
+        assertThat(result).isSameAs(apiConsumer);
+        assertThat(result.getStatus()).isEqualTo(ApiConsumerStatus.ARCHIVED);
     }
 
     @Test
@@ -198,6 +200,26 @@ class ApiConsumerServiceTest {
         assertThat(updated.getName()).isEqualTo("Partner Portal");
         assertThat(updated.getType()).isEqualTo(ApiConsumerType.PARTNER);
         verify(orgAuthorizationService).requireOrgPermission(organizationId, PermissionCodes.ORG_API_CONSUMERS_UPDATE);
+    }
+
+    @Test
+    @DisplayName("Should update archived consumer name and type")
+    void shouldUpdateArchivedConsumer() {
+        apiConsumer.setStatus(ApiConsumerStatus.ARCHIVED);
+        when(apiConsumerRepository.findByIdAndOrganizationId(consumerId, organizationId))
+                .thenReturn(Optional.of(apiConsumer));
+        when(apiConsumerRepository.save(apiConsumer)).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ApiConsumer updated = apiConsumerService.update(
+                organizationId,
+                consumerId,
+                "Archived Partner Portal",
+                ApiConsumerType.PARTNER
+        );
+
+        assertThat(updated.getName()).isEqualTo("Archived Partner Portal");
+        assertThat(updated.getType()).isEqualTo(ApiConsumerType.PARTNER);
+        assertThat(updated.getStatus()).isEqualTo(ApiConsumerStatus.ARCHIVED);
     }
 
     @Test

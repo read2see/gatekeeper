@@ -26,6 +26,7 @@ import java.util.UUID;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -243,6 +244,42 @@ class OrganizationIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.field_errors.slug").exists());
+    }
+
+    @Test
+    @DisplayName("Should allow owner to delete organization")
+    void shouldAllowOwnerToDeleteOrganization() throws Exception {
+        Cookie authCookie = loginUser("delete-owner@example.com");
+        UUID organizationId = createOrganization(authCookie, "Delete Org", "delete-org");
+
+        mockMvc.perform(delete("/api/organizations/{organizationId}", organizationId)
+                        .cookie(authCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(organizationId.toString()))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.role_code").value(OrganizationRoleSeeder.ORG_OWNER_CODE));
+
+        org.junit.jupiter.api.Assertions.assertFalse(organizationRepository.existsById(organizationId));
+
+        mockMvc.perform(get("/api/organizations").cookie(authCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items", hasSize(0)))
+                .andExpect(jsonPath("$.data.meta.total").value(0));
+    }
+
+    @Test
+    @DisplayName("Should return 403 when non-owner tries to delete organization")
+    void shouldDenyNonOwnerFromDeletingOrganization() throws Exception {
+        Cookie ownerCookie = loginUser("delete-owner-user@example.com");
+        Cookie developerCookie = loginUser("delete-developer@example.com");
+        UUID organizationId = createOrganization(ownerCookie, "Delete Protected Org", "delete-protected-org");
+
+        addOrgMember("delete-developer@example.com", organizationId, OrganizationRoleSeeder.ORG_DEVELOPER_CODE);
+
+        mockMvc.perform(delete("/api/organizations/{organizationId}", organizationId)
+                        .cookie(developerCookie))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
     }
 
     @Test

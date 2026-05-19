@@ -138,6 +138,22 @@ class UsageLogControllerIntegrationTest {
     }
 
     @Test
+    @DisplayName("Should accept created alias when sorting usage logs")
+    void shouldAcceptCreatedAliasWhenSortingUsageLogs() throws Exception {
+        String requestId = UUID.randomUUID().toString();
+        stubUpstreamSuccess("/v1/transactions/sorted", "{\"status\":\"ok\"}");
+        proxyGateway("/v1/transactions/sorted", requestId);
+
+        mockMvc.perform(get("/api/organizations/{organizationId}/usage-logs", organizationId)
+                        .cookie(ownerCookie)
+                        .param("sort", "created,desc")
+                        .param("search", requestId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items", hasSize(1)))
+                .andExpect(jsonPath("$.data.items[0].request_id").value(requestId));
+    }
+
+    @Test
     @DisplayName("Should allow ORG_VIEWER to list usage logs")
     void shouldAllowOrgViewerToListUsageLogs() throws Exception {
         String viewerEmail = "usage-log-viewer-" + UUID.randomUUID() + "@example.com";

@@ -242,8 +242,23 @@ class ApiConsumerIntegrationTest {
 
         mockMvc.perform(get("/api/organizations/{organizationId}/consumers/{consumerId}", organizationId, consumerId)
                         .cookie(ownerCookie))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.status").value(404));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Status Consumer"))
+                .andExpect(jsonPath("$.status").value("ARCHIVED"));
+
+        mockMvc.perform(patch("/api/organizations/{organizationId}/consumers/{consumerId}", organizationId, consumerId)
+                        .cookie(ownerCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Edited Archived Consumer",
+                                  "type": "PARTNER"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Edited Archived Consumer"))
+                .andExpect(jsonPath("$.type").value("PARTNER"))
+                .andExpect(jsonPath("$.status").value("ARCHIVED"));
 
         mockMvc.perform(get("/api/organizations/{organizationId}/consumers", organizationId)
                         .cookie(ownerCookie))

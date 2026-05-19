@@ -12,4 +12,6 @@ public interface ApiConsumerRepository extends JpaRepository<ApiConsumer, UUID>,
     Optional<ApiConsumer> findByIdAndOrganizationId(UUID id, UUID organizationId);
 
     long countByOrganizationId(UUID organizationId);
+
+    void deleteByOrganizationId(UUID organizationId);
 }

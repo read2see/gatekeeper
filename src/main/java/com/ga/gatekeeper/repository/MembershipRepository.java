@@ -75,4 +75,6 @@ public interface MembershipRepository extends JpaRepository<Membership, UUID>, J
     List<Membership> findByUserId(@Param("userId") UUID userId);
 
     long countByOrganizationIdAndStatusNot(UUID organizationId, MembershipStatus status);
+
+    void deleteByOrganizationId(UUID organizationId);
 }
