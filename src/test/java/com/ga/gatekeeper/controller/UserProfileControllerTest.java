@@ -1,8 +1,13 @@
 package com.ga.gatekeeper.controller;
 
 import com.ga.gatekeeper.model.User;
+import com.ga.gatekeeper.model.Role;
+import com.ga.gatekeeper.model.UserPlatformRole;
+import com.ga.gatekeeper.repository.RoleRepository;
+import com.ga.gatekeeper.repository.UserPlatformRoleRepository;
 import com.ga.gatekeeper.repository.UserRepository;
 import com.ga.gatekeeper.security.JwtUtils;
+import com.ga.gatekeeper.seed.PlatformRoleSeeder;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,6 +31,7 @@ import java.util.UUID;
 
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -58,6 +64,12 @@ class UserProfileControllerTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private RoleRepository roleRepository;
+
+    @Autowired
+    private UserPlatformRoleRepository userPlatformRoleRepository;
 
     @Test
     @DisplayName("Should return 401 for unauthenticated profile request")
@@ -103,6 +115,44 @@ class UserProfileControllerTest {
     }
 
     @Test
+    @DisplayName("Should not duplicate platform roles when updating profile")
+    void shouldNotDuplicatePlatformRolesWhenUpdatingProfile() throws Exception {
+        String email = "update-profile-roles@example.com";
+        Cookie authCookie = loginUser(email, "Update Role User");
+        User user = userRepository.findByEmail(email).orElseThrow();
+        assignPlatformRole(user, PlatformRoleSeeder.PLATFORM_STAFF_CODE);
+
+        mockMvc.perform(patch("/api/users/me")
+                        .cookie(authCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "full_name": "Updated Role User"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.full_name").value("Updated Role User"));
+
+        mockMvc.perform(patch("/api/users/me")
+                        .cookie(authCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "full_name": "Updated Role User Again"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.full_name").value("Updated Role User Again"));
+
+        Role staffRole = roleRepository.findByCode(PlatformRoleSeeder.PLATFORM_STAFF_CODE).orElseThrow();
+        org.assertj.core.api.Assertions.assertThat(
+                userPlatformRoleRepository.findByUserIdAndRoleId(user.getId(), staffRole.getId())
+        ).isPresent();
+        org.assertj.core.api.Assertions.assertThat(userPlatformRoleRepository.findByUserId(user.getId()))
+                .hasSize(1);
+    }
+
+    @Test
     @DisplayName("Should ignore avatar_url field in profile PATCH")
     void shouldIgnoreAvatarUrlInPatch() throws Exception {
         String email = "ignore-avatar-patch@example.com";
@@ -132,12 +182,17 @@ class UserProfileControllerTest {
         Cookie authCookie = loginUser(email, "Upload Avatar User");
         UUID userId = userRepository.findByEmail(email).orElseThrow().getId();
         String managedUrl = BACKEND_BASE_URL + "/api/users/" + userId + "/avatar";
+        byte[] pngBytes = minimalPngBytes();
 
         mockMvc.perform(multipart(HttpMethod.PUT, "/api/users/me/avatar")
-                        .file(validPngFile())
+                        .file(new MockMultipartFile("file", "avatar.png", "image/png", pngBytes))
                         .cookie(authCookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.avatar_url").value(managedUrl));
+
+        Path storedAvatar = avatarRoot.resolve(userId + ".png");
+        assertThat(storedAvatar).exists().isRegularFile();
+        assertThat(Files.readAllBytes(storedAvatar)).isEqualTo(pngBytes);
     }
 
     @Test
@@ -357,6 +412,14 @@ class UserProfileControllerTest {
                 .andReturn();
 
         return loginResult.getResponse().getCookie(JwtUtils.ACCESS_TOKEN_COOKIE_NAME);
+    }
+
+    private void assignPlatformRole(User user, String roleCode) {
+        Role role = roleRepository.findByCode(roleCode).orElseThrow();
+        UserPlatformRole assignment = new UserPlatformRole();
+        assignment.setUser(user);
+        assignment.setRole(role);
+        userPlatformRoleRepository.save(assignment);
     }
 
     private static MockMultipartFile validPngFile() {
