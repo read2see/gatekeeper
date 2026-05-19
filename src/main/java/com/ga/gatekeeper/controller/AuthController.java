@@ -12,8 +12,10 @@ import com.ga.gatekeeper.dto.response.auth.LoginResponse;
 import com.ga.gatekeeper.dto.response.auth.MeResponse;
 import com.ga.gatekeeper.dto.response.auth.RegisterResponse;
 import com.ga.gatekeeper.dto.response.auth.ResetPasswordResponse;
+import com.ga.gatekeeper.dto.response.invite.InviteRegistrationResponse;
 import com.ga.gatekeeper.service.AuthService;
 import com.ga.gatekeeper.service.EmailVerificationService;
+import com.ga.gatekeeper.service.OrganizationInviteService;
 import com.ga.gatekeeper.service.PasswordResetService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
@@ -34,17 +36,20 @@ public class AuthController {
 
     private final AuthService authService;
     private final EmailVerificationService emailVerificationService;
+    private final OrganizationInviteService organizationInviteService;
     private final PasswordResetService passwordResetService;
     private final MailProperties mailProperties;
 
     public AuthController(
             AuthService authService,
             EmailVerificationService emailVerificationService,
+            OrganizationInviteService organizationInviteService,
             PasswordResetService passwordResetService,
             MailProperties mailProperties
     ) {
         this.authService = authService;
         this.emailVerificationService = emailVerificationService;
+        this.organizationInviteService = organizationInviteService;
         this.passwordResetService = passwordResetService;
         this.mailProperties = mailProperties;
     }
@@ -74,6 +79,19 @@ public class AuthController {
     @GetMapping("/me")
     public MeResponse me() {
         return authService.me();
+    }
+
+    @GetMapping("/invite")
+    public InviteRegistrationResponse validateInvite(@RequestParam("token") String token) {
+        OrganizationInviteService.InviteRegistrationDetails details =
+                organizationInviteService.validateForRegistration(token);
+
+        return new InviteRegistrationResponse(
+                details.email(),
+                details.organizationName(),
+                details.roleCode(),
+                details.expiresAt()
+        );
     }
 
     @GetMapping("/verify-email")
