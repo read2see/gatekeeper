@@ -18,6 +18,12 @@ public interface RouteRuleRepository extends JpaRepository<RouteRule, UUID>, Jpa
 
     List<RouteRule> findByApiServiceIdAndActiveTrue(UUID apiServiceId);
 
+    Optional<RouteRule> findByApiServiceIdAndMethodAndPathPatternAndDeletedAtIsNull(
+            UUID apiServiceId,
+            HttpMethod method,
+            String pathPattern
+    );
+
     boolean existsByApiServiceIdAndMethodAndPathPatternAndDeletedAtIsNull(
             UUID apiServiceId,
             HttpMethod method,

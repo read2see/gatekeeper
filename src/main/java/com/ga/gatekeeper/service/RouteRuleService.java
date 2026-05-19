@@ -27,6 +27,7 @@ import org.springframework.util.AntPathMatcher;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -83,6 +84,44 @@ public class RouteRuleService {
         routeRule.setActive(true);
 
         return routeRuleRepository.save(routeRule);
+    }
+
+    @Transactional
+    public RouteRuleUpsertResult upsert(
+            UUID organizationId,
+            UUID serviceId,
+            HttpMethod method,
+            String pathPattern,
+            String requiredScope
+    ) {
+        String normalizedPathPattern = validateAndNormalizePathPattern(pathPattern);
+        String normalizedRequiredScope = validateRequiredScope(requiredScope);
+
+        Optional<RouteRule> existing = routeRuleRepository
+                .findByApiServiceIdAndMethodAndPathPatternAndDeletedAtIsNull(
+                        serviceId, method, normalizedPathPattern);
+
+        if (existing.isPresent()) {
+            RouteRule routeRule = update(
+                    organizationId,
+                    serviceId,
+                    existing.get().getId(),
+                    null,
+                    null,
+                    normalizedRequiredScope,
+                    null
+            );
+            return new RouteRuleUpsertResult(routeRule, RouteRuleUpsertResult.Outcome.UPDATED);
+        }
+
+        RouteRule routeRule = create(
+                organizationId,
+                serviceId,
+                method,
+                normalizedPathPattern,
+                normalizedRequiredScope
+        );
+        return new RouteRuleUpsertResult(routeRule, RouteRuleUpsertResult.Outcome.CREATED);
     }
 
     public ListResponse<RouteRuleResponse> list(
@@ -261,5 +300,13 @@ public class RouteRuleService {
         }
 
         return normalized;
+    }
+
+    public record RouteRuleUpsertResult(RouteRule routeRule, Outcome outcome) {
+
+        public enum Outcome {
+            CREATED,
+            UPDATED
+        }
     }
 }
