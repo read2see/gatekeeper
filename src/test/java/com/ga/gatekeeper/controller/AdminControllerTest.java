@@ -227,7 +227,8 @@ class AdminControllerTest {
         mockMvc.perform(post("/api/admin/users/{userId}/suspend", targetUser.getId()).cookie(adminCookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.active").value(false))
-                .andExpect(jsonPath("$.data.masked_email").value("s***@example.com"));
+                .andExpect(jsonPath("$.data.email").value("suspend-target@example.com"))
+                .andExpect(jsonPath("$.data.masked_email").doesNotExist());
 
         mockMvc.perform(post("/api/admin/users/{userId}/reactivate", targetUser.getId()).cookie(adminCookie))
                 .andExpect(status().isOk())
@@ -371,7 +372,8 @@ class AdminControllerTest {
                         .cookie(adminCookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items", hasSize(1)))
-                .andExpect(jsonPath("$.data.items[0].masked_email").value("f***@example.com"));
+                .andExpect(jsonPath("$.data.items[0].email").value("filter-alpha@example.com"))
+                .andExpect(jsonPath("$.data.items[0].masked_email").doesNotExist());
 
         mockMvc.perform(get("/api/admin/users")
                         .param("active", "false")
@@ -406,6 +408,31 @@ class AdminControllerTest {
                 .andExpect(jsonPath("$.data.items", hasSize(2)))
                 .andExpect(jsonPath("$.data.meta.total").value(3))
                 .andExpect(jsonPath("$.data.meta.current_page").value(1));
+    }
+
+    @Test
+    @DisplayName("Should sort user list by created alias")
+    void shouldSortUserListByCreatedAlias() throws Exception {
+        Cookie adminCookie = loginRegisteredUser("platform-admin-user-sort@example.com", true);
+
+        mockMvc.perform(get("/api/admin/users")
+                        .param("sort", "created,desc")
+                        .cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items").isArray());
+    }
+
+    @Test
+    @DisplayName("Should sort organization list by created alias")
+    void shouldSortOrganizationListByCreatedAlias() throws Exception {
+        Cookie adminCookie = loginRegisteredUser("platform-admin-org-sort@example.com", true);
+        createOrganization("Sort Alias Org", "sort-alias-org");
+
+        mockMvc.perform(get("/api/admin/organizations")
+                        .param("sort", "created,desc")
+                        .cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items").isArray());
     }
 
     @Test
@@ -483,7 +510,8 @@ class AdminControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(targetUser.getId().toString()))
                 .andExpect(jsonPath("$.data.full_name").value("User Detail Target"))
-                .andExpect(jsonPath("$.data.masked_email").value("u***@example.com"))
+                .andExpect(jsonPath("$.data.email").value("user-detail-target@example.com"))
+                .andExpect(jsonPath("$.data.masked_email").doesNotExist())
                 .andExpect(jsonPath("$.data.platform_role_codes", hasSize(1)))
                 .andExpect(jsonPath("$.data.platform_role_codes[0]").value(PlatformRoleSeeder.PLATFORM_STAFF_CODE))
                 .andExpect(jsonPath("$.data.memberships").doesNotExist());
