@@ -13,11 +13,16 @@ import com.ga.gatekeeper.event.SendEmailEvent;
 import com.ga.gatekeeper.exception.DuplicateEmailException;
 import com.ga.gatekeeper.exception.EmailNotVerifiedException;
 import com.ga.gatekeeper.exception.IncorrectPasswordException;
+import com.ga.gatekeeper.exception.InviteEmailMismatchException;
 import com.ga.gatekeeper.exception.SamePasswordException;
+import com.ga.gatekeeper.model.Organization;
+import com.ga.gatekeeper.model.OrganizationInvite;
+import com.ga.gatekeeper.model.Role;
 import com.ga.gatekeeper.model.TokenType;
 import com.ga.gatekeeper.model.User;
 import com.ga.gatekeeper.model.UserToken;
 import com.ga.gatekeeper.repository.UserRepository;
+import com.ga.gatekeeper.seed.OrganizationRoleSeeder;
 import com.ga.gatekeeper.security.GatekeeperUserDetails;
 import com.ga.gatekeeper.security.JwtUtils;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,6 +79,12 @@ class AuthServiceTest {
     private UserTokenService userTokenService;
 
     @Mock
+    private OrganizationInviteTokenService organizationInviteTokenService;
+
+    @Mock
+    private OrganizationInviteService organizationInviteService;
+
+    @Mock
     private ApplicationEventPublisher eventPublisher;
 
     @Mock
@@ -90,6 +101,8 @@ class AuthServiceTest {
                 authenticationManager,
                 jwtUtils,
                 userTokenService,
+                organizationInviteTokenService,
+                organizationInviteService,
                 eventPublisher,
                 emailService
         );
@@ -98,7 +111,7 @@ class AuthServiceTest {
     @Test
     @DisplayName("Should register new user with hashed password and defaults and no platform role assignments")
     void shouldRegisterNewUserWithoutPlatformRoles() {
-        RegisterRequest request = new RegisterRequest("user@example.com", "password123", "Test User");
+        RegisterRequest request = new RegisterRequest("user@example.com", "password123", "Test User", null);
         UUID userId = UUID.randomUUID();
 
         User mappedUser = new User();
@@ -155,13 +168,92 @@ class AuthServiceTest {
     @Test
     @DisplayName("Should reject duplicate email")
     void shouldRejectDuplicateEmail() {
-        RegisterRequest request = new RegisterRequest("exists@example.com", "password123", "Test User");
+        RegisterRequest request = new RegisterRequest("exists@example.com", "password123", "Test User", null);
         when(userRepository.existsByEmail("exists@example.com")).thenReturn(true);
 
         assertThatThrownBy(() -> authService.register(request))
                 .isInstanceOf(DuplicateEmailException.class);
 
         verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    @DisplayName("Should register invited user as verified without sending verification email")
+    void shouldRegisterInvitedUserAsVerifiedWithoutVerificationEmail() {
+        RegisterRequest request = new RegisterRequest(
+                "invited@example.com",
+                "password123",
+                "Invited User",
+                "raw-invite-token"
+        );
+        UUID userId = UUID.randomUUID();
+
+        Organization organization = new Organization();
+        organization.setName("Acme Corp");
+
+        Role role = new Role();
+        role.setCode(OrganizationRoleSeeder.ORG_DEVELOPER_CODE);
+
+        OrganizationInvite invite = new OrganizationInvite();
+        invite.setEmail("invited@example.com");
+        invite.setOrganization(organization);
+        invite.setRole(role);
+
+        User mappedUser = new User();
+        mappedUser.setEmail("invited@example.com");
+        mappedUser.setFullName("Invited User");
+        mappedUser.setPassword("hashed-password");
+
+        when(organizationInviteTokenService.validateToken("raw-invite-token")).thenReturn(invite);
+        when(userRepository.existsByEmail("invited@example.com")).thenReturn(false);
+        when(passwordEncoder.encode("password123")).thenReturn("hashed-password");
+        when(authMapper.toUser(request, "hashed-password")).thenReturn(mappedUser);
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> {
+            User user = invocation.getArgument(0);
+            user.setId(userId);
+            return user;
+        });
+        when(authMapper.toRegisterResponse(any(User.class))).thenAnswer(invocation -> {
+            User saved = invocation.getArgument(0);
+            return new RegisterResponse(saved.getId(), saved.getEmail(), saved.getFullName());
+        });
+
+        RegisterResponse response = authService.register(request);
+
+        assertThat(response.id()).isEqualTo(userId);
+        assertThat(response.email()).isEqualTo("invited@example.com");
+
+        ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(userCaptor.capture());
+        User savedUser = userCaptor.getValue();
+        assertThat(savedUser.isEmailVerified()).isTrue();
+        assertThat(savedUser.getEmail()).isEqualTo("invited@example.com");
+
+        verify(organizationInviteService).acceptInvite(invite, savedUser);
+        verify(userTokenService, never()).issueToken(any(User.class), any(TokenType.class));
+        verify(eventPublisher, never()).publishEvent(any(SendEmailEvent.class));
+    }
+
+    @Test
+    @DisplayName("Should reject invite registration when email does not match invite")
+    void shouldRejectInviteRegistrationWhenEmailDoesNotMatch() {
+        RegisterRequest request = new RegisterRequest(
+                "other@example.com",
+                "password123",
+                "Other User",
+                "raw-invite-token"
+        );
+
+        OrganizationInvite invite = new OrganizationInvite();
+        invite.setEmail("invited@example.com");
+
+        when(organizationInviteTokenService.validateToken("raw-invite-token")).thenReturn(invite);
+
+        assertThatThrownBy(() -> authService.register(request))
+                .isInstanceOf(InviteEmailMismatchException.class);
+
+        verify(userRepository, never()).save(any(User.class));
+        verify(organizationInviteService, never()).acceptInvite(any(), any());
     }
 
     @Test

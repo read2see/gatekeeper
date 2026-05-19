@@ -23,7 +23,7 @@ public class RegisterRequestValidationTest {
     @Test
     @DisplayName("Should reject blank email")
     void shouldRejectBlankEmail() {
-        RegisterRequest request = new RegisterRequest("", "passwordpass", "tester");
+        RegisterRequest request = new RegisterRequest("", "passwordpass", "tester", null);
 
         Set<ConstraintViolation<RegisterRequest>> violations = validator.validate(request);
 
@@ -33,7 +33,7 @@ public class RegisterRequestValidationTest {
     @Test
     @DisplayName("Should reject invalid email format")
     void shouldRejectInvalidEmail() {
-        RegisterRequest request = new RegisterRequest("invalid-email", "passwordpass", "tester");
+        RegisterRequest request = new RegisterRequest("invalid-email", "passwordpass", "tester", null);
 
         Set<ConstraintViolation<RegisterRequest>> violations = validator.validate(request);
 
@@ -43,7 +43,7 @@ public class RegisterRequestValidationTest {
     @Test
     @DisplayName("Should reject weak password")
     void shouldRejectWeakPassword() {
-        RegisterRequest request = new RegisterRequest("test@example.com", "short", "tester");
+        RegisterRequest request = new RegisterRequest("test@example.com", "short", "tester", null);
 
         Set<ConstraintViolation<RegisterRequest>> violations = validator.validate(request);
 
@@ -53,7 +53,7 @@ public class RegisterRequestValidationTest {
     @Test
     @DisplayName("Should reject blank password")
     void shouldRejectBlankPassword() {
-        RegisterRequest request = new RegisterRequest("test@example.com", "", "tester");
+        RegisterRequest request = new RegisterRequest("test@example.com", "", "tester", null);
 
         Set<ConstraintViolation<RegisterRequest>> violations = validator.validate(request);
 
@@ -63,7 +63,7 @@ public class RegisterRequestValidationTest {
     @Test
     @DisplayName("Should reject blank fullName")
     void shouldRejectBlankName() {
-        RegisterRequest request = new RegisterRequest("test@example.com", "passwordpass", "");
+        RegisterRequest request = new RegisterRequest("test@example.com", "passwordpass", "", null);
 
         Set<ConstraintViolation<RegisterRequest>> violations = validator.validate(request);
 
@@ -73,7 +73,7 @@ public class RegisterRequestValidationTest {
     @Test
     @DisplayName("Should reject fullName shorter than 3 characters")
     void shouldRejectFullNameTooShort() {
-        RegisterRequest request = new RegisterRequest("test@example.com", "password123", "ab");
+        RegisterRequest request = new RegisterRequest("test@example.com", "password123", "ab", null);
 
         Set<ConstraintViolation<RegisterRequest>> violations = validator.validate(request);
 
@@ -84,7 +84,7 @@ public class RegisterRequestValidationTest {
     @DisplayName("Should reject fullName longer than 100 characters")
     void shouldRejectFullNameTooLong() {
         String fullName = "a".repeat(101);
-        RegisterRequest request = new RegisterRequest("test@example.com", "password123", fullName);
+        RegisterRequest request = new RegisterRequest("test@example.com", "password123", fullName, null);
 
         Set<ConstraintViolation<RegisterRequest>> violations = validator.validate(request);
 
@@ -94,7 +94,7 @@ public class RegisterRequestValidationTest {
     @Test
     @DisplayName("Should accept fullName at minimum length")
     void shouldAcceptFullNameAtMinimumLength() {
-        RegisterRequest request = new RegisterRequest("test@example.com", "password123", "Joe");
+        RegisterRequest request = new RegisterRequest("test@example.com", "password123", "Joe", null);
 
         Set<ConstraintViolation<RegisterRequest>> violations = validator.validate(request);
 
@@ -105,7 +105,7 @@ public class RegisterRequestValidationTest {
     @DisplayName("Should accept fullName at maximum length")
     void shouldAcceptFullNameAtMaximumLength() {
         String fullName = "a".repeat(100);
-        RegisterRequest request = new RegisterRequest("test@example.com", "password123", fullName);
+        RegisterRequest request = new RegisterRequest("test@example.com", "password123", fullName, null);
 
         Set<ConstraintViolation<RegisterRequest>> violations = validator.validate(request);
 
@@ -115,7 +115,7 @@ public class RegisterRequestValidationTest {
     @Test
     @DisplayName("Should accept valid registeration request")
     void shouldAcceptValidRegisterationRequest() {
-        RegisterRequest request = new RegisterRequest("test@example.com", "Passwordpass123!", "tester");
+        RegisterRequest request = new RegisterRequest("test@example.com", "Passwordpass123!", "tester", null);
 
         Set<ConstraintViolation<RegisterRequest>> violations = validator.validate(request);
 
