@@ -10,10 +10,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -22,6 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@TestPropertySource(properties = "app.mail.frontend-base-url=http://localhost:3000")
 class AuthControllerVerifyEmailTest {
 
     @Autowired
@@ -53,8 +56,8 @@ class AuthControllerVerifyEmailTest {
         String rawToken = userTokenService.issueToken(user, TokenType.EMAIL_VERIFICATION).rawToken();
 
         mockMvc.perform(get("/api/auth/verify-email").param("token", rawToken))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Your email has been verified. You can now log in."));
+                .andExpect(status().isFound())
+                .andExpect(header().string("Location", "http://localhost:3000/auth/login?verified=1"));
 
         User verifiedUser = userRepository.findByEmail("verify@example.com").orElseThrow();
         assertThat(verifiedUser.isEmailVerified()).isTrue();
