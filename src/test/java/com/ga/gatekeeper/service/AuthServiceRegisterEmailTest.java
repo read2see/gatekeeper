@@ -52,6 +52,12 @@ class AuthServiceRegisterEmailTest {
     private UserTokenService userTokenService;
 
     @Mock
+    private OrganizationInviteTokenService organizationInviteTokenService;
+
+    @Mock
+    private OrganizationInviteService organizationInviteService;
+
+    @Mock
     private ApplicationEventPublisher eventPublisher;
 
     @Mock
@@ -68,6 +74,8 @@ class AuthServiceRegisterEmailTest {
                 authenticationManager,
                 jwtUtils,
                 userTokenService,
+                organizationInviteTokenService,
+                organizationInviteService,
                 eventPublisher,
                 emailService
         );
@@ -76,7 +84,7 @@ class AuthServiceRegisterEmailTest {
     @Test
     @DisplayName("Should issue verification token and publish send email event on register")
     void shouldIssueTokenAndPublishSendEmailEventOnRegister() {
-        RegisterRequest request = new RegisterRequest("user@example.com", "password123", "Test User");
+        RegisterRequest request = new RegisterRequest("user@example.com", "password123", "Test User", null);
         UUID userId = UUID.randomUUID();
 
         User mappedUser = new User();

@@ -15,6 +15,9 @@ public class TokenProperties {
     @Positive
     private long passwordResetTtlMinutes = 60L;
 
+    @Positive
+    private long orgInviteTtlMinutes = 10080L;
+
     public long getEmailVerificationTtlMinutes() {
         return emailVerificationTtlMinutes;
     }
@@ -31,11 +34,23 @@ public class TokenProperties {
         this.passwordResetTtlMinutes = passwordResetTtlMinutes;
     }
 
+    public long getOrgInviteTtlMinutes() {
+        return orgInviteTtlMinutes;
+    }
+
+    public void setOrgInviteTtlMinutes(long orgInviteTtlMinutes) {
+        this.orgInviteTtlMinutes = orgInviteTtlMinutes;
+    }
+
     public Duration emailVerificationTtl() {
         return Duration.ofMinutes(emailVerificationTtlMinutes);
     }
 
     public Duration passwordResetTtl() {
         return Duration.ofMinutes(passwordResetTtlMinutes);
+    }
+
+    public Duration orgInviteTtl() {
+        return Duration.ofMinutes(orgInviteTtlMinutes);
     }
 }

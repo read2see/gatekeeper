@@ -39,6 +39,7 @@ public class GlobalExceptionHandler {
     private static final String LAST_PLATFORM_ADMIN_MESSAGE = "Cannot remove the last platform administrator";
     private static final String PLATFORM_ROLE_ASSIGNMENT_NOT_FOUND_MESSAGE = "Platform role assignment not found";
     private static final String SELF_MEMBERSHIP_REMOVAL_FORBIDDEN_MESSAGE = "You cannot remove your own membership";
+    private static final String INVITE_EMAIL_MISMATCH_MESSAGE = "Email does not match the invite";
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(
@@ -54,6 +55,24 @@ public class GlobalExceptionHandler {
                 HttpStatus.BAD_REQUEST.value(),
                 HttpStatus.BAD_REQUEST.getReasonPhrase(),
                 "Validation failed",
+                request.getRequestURI(),
+                fieldErrors
+        );
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    @ExceptionHandler(InviteEmailMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleInviteEmailMismatch(
+            InviteEmailMismatchException ex,
+            HttpServletRequest request
+    ) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        fieldErrors.put("email", INVITE_EMAIL_MISMATCH_MESSAGE);
+
+        ErrorResponse body = ErrorResponse.of(
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                INVITE_EMAIL_MISMATCH_MESSAGE,
                 request.getRequestURI(),
                 fieldErrors
         );

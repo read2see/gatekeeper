@@ -50,6 +50,26 @@ public class EmailService {
         }
     }
 
+    public EmailMessage forOrganizationInvite(
+            String to,
+            String organizationName,
+            String inviterName,
+            String rawToken
+    ) {
+        String inviteLink = mailProperties.getFrontendBaseUrl() + "/auth/register?invite=" + rawToken;
+        Map<String, Object> variables = Map.of(
+                "organizationName", organizationName,
+                "inviterName", inviterName,
+                "inviteLink", inviteLink
+        );
+        return new EmailMessage(
+                to,
+                "You've been invited to join " + organizationName + " on Gatekeeper",
+                "mail/organization-invite",
+                variables
+        );
+    }
+
     public EmailMessage forTokenEmail(String to, String name, TokenType type, String rawToken) {
         return switch (type) {
             case EMAIL_VERIFICATION -> buildTokenEmail(

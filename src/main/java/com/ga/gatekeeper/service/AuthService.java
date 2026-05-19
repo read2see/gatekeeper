@@ -13,7 +13,9 @@ import com.ga.gatekeeper.event.SendEmailEvent;
 import com.ga.gatekeeper.exception.DuplicateEmailException;
 import com.ga.gatekeeper.exception.EmailNotVerifiedException;
 import com.ga.gatekeeper.exception.IncorrectPasswordException;
+import com.ga.gatekeeper.exception.InviteEmailMismatchException;
 import com.ga.gatekeeper.exception.SamePasswordException;
+import com.ga.gatekeeper.model.OrganizationInvite;
 import com.ga.gatekeeper.model.TokenType;
 import com.ga.gatekeeper.model.User;
 import com.ga.gatekeeper.repository.UserRepository;
@@ -43,6 +45,8 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final JwtUtils jwtUtils;
     private final UserTokenService userTokenService;
+    private final OrganizationInviteTokenService organizationInviteTokenService;
+    private final OrganizationInviteService organizationInviteService;
     private final ApplicationEventPublisher eventPublisher;
     private final EmailService emailService;
 
@@ -53,6 +57,8 @@ public class AuthService {
             AuthenticationManager authenticationManager,
             JwtUtils jwtUtils,
             UserTokenService userTokenService,
+            OrganizationInviteTokenService organizationInviteTokenService,
+            OrganizationInviteService organizationInviteService,
             ApplicationEventPublisher eventPublisher,
             EmailService emailService
     ) {
@@ -62,6 +68,8 @@ public class AuthService {
         this.authenticationManager = authenticationManager;
         this.jwtUtils = jwtUtils;
         this.userTokenService = userTokenService;
+        this.organizationInviteTokenService = organizationInviteTokenService;
+        this.organizationInviteService = organizationInviteService;
         this.eventPublisher = eventPublisher;
         this.emailService = emailService;
     }
@@ -93,6 +101,13 @@ public class AuthService {
 
     @Transactional
     public RegisterResponse register(RegisterRequest request) {
+        if (hasInviteToken(request)) {
+            return registerWithInvite(request);
+        }
+        return registerWithoutInvite(request);
+    }
+
+    private RegisterResponse registerWithoutInvite(RegisterRequest request) {
         if (userRepository.existsByEmail(request.email())) {
             throw new DuplicateEmailException("Email already exists.");
         }
@@ -112,6 +127,31 @@ public class AuthService {
         eventPublisher.publishEvent(new SendEmailEvent(emailMessage));
 
         return authMapper.toRegisterResponse(saved);
+    }
+
+    private RegisterResponse registerWithInvite(RegisterRequest request) {
+        OrganizationInvite invite = organizationInviteTokenService.validateToken(request.inviteToken());
+
+        if (!invite.getEmail().equalsIgnoreCase(request.email().trim())) {
+            throw new InviteEmailMismatchException();
+        }
+
+        if (userRepository.existsByEmail(invite.getEmail())) {
+            throw new DuplicateEmailException("Email already exists.");
+        }
+
+        User user = authMapper.toUser(request, passwordEncoder.encode(request.password()));
+        user.setEmail(invite.getEmail());
+        user.setEmailVerified(true);
+        User saved = userRepository.save(user);
+
+        organizationInviteService.acceptInvite(invite, saved);
+
+        return authMapper.toRegisterResponse(saved);
+    }
+
+    private static boolean hasInviteToken(RegisterRequest request) {
+        return request.inviteToken() != null && !request.inviteToken().isBlank();
     }
 
     public ResponseCookie logout() {
