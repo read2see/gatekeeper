@@ -152,6 +152,61 @@ class EmailServiceTest {
                 .containsEntry("resetLink", FRONTEND_BASE_URL + "/reset-password?token=reset-token-456");
     }
 
+    @Test
+    @DisplayName("Should build organization invite message with invite link")
+    void shouldBuildOrganizationInviteMessage() {
+        EmailMessage message = emailService.forOrganizationInvite(
+                "new@example.com",
+                "Acme Corp",
+                "Owner User",
+                "invite-token-789"
+        );
+
+        assertThat(message.to()).isEqualTo("new@example.com");
+        assertThat(message.subject()).isEqualTo("You've been invited to join Acme Corp on Gatekeeper");
+        assertThat(message.templateName()).isEqualTo("mail/organization-invite");
+        assertThat(message.variables())
+                .containsEntry("organizationName", "Acme Corp")
+                .containsEntry("inviterName", "Owner User")
+                .containsEntry("inviteLink", FRONTEND_BASE_URL + "/auth/register?invite=invite-token-789");
+    }
+
+    @Test
+    @DisplayName("Should render organization invite template with org, inviter, and invite link")
+    void shouldRenderOrganizationInviteTemplate() throws Exception {
+        MailProperties properties = new MailProperties();
+        properties.setFrom(FROM_ADDRESS);
+        properties.setFrontendBaseUrl(FRONTEND_BASE_URL);
+
+        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
+        resolver.setPrefix("templates/");
+        resolver.setSuffix(".html");
+        resolver.setTemplateMode(TemplateMode.HTML);
+        SpringTemplateEngine engine = new SpringTemplateEngine();
+        engine.setTemplateResolver(resolver);
+
+        JavaMailSenderImpl realSender = new JavaMailSenderImpl();
+        when(mailSender.createMimeMessage()).thenAnswer(invocation -> realSender.createMimeMessage());
+
+        EmailService renderingService = new EmailService(mailSender, engine, properties);
+        EmailMessage message = renderingService.forOrganizationInvite(
+                "new@example.com",
+                "Acme Corp",
+                "Owner User",
+                "invite-token-789"
+        );
+
+        renderingService.send(message);
+
+        ArgumentCaptor<MimeMessage> mimeCaptor = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(mailSender).send(mimeCaptor.capture());
+
+        String htmlBody = htmlBodyOf(mimeCaptor.getValue());
+        assertThat(htmlBody).contains("Acme Corp");
+        assertThat(htmlBody).contains("Owner User");
+        assertThat(htmlBody).contains(FRONTEND_BASE_URL + "/auth/register?invite=invite-token-789");
+    }
+
     private static String htmlBodyOf(MimeMessage message) throws Exception {
         return extractTextContent(message.getContent());
     }
