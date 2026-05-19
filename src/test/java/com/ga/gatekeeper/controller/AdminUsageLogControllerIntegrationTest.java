@@ -172,6 +172,22 @@ class AdminUsageLogControllerIntegrationTest {
     }
 
     @Test
+    @DisplayName("Should accept created alias when sorting platform usage logs")
+    void shouldAcceptCreatedAliasWhenSortingPlatformUsageLogs() throws Exception {
+        String requestId = UUID.randomUUID().toString();
+        stubUpstreamSuccess("/v1/transactions/platform-sorted", "{\"status\":\"ok\"}");
+        proxyGateway(orgASlug, "/v1/transactions/platform-sorted", apiKeyA, requestId);
+
+        mockMvc.perform(get("/api/admin/usage-logs")
+                        .cookie(platformAdminCookie)
+                        .param("sort", "created,desc")
+                        .param("search", requestId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items", hasSize(1)))
+                .andExpect(jsonPath("$.data.items[0].request_id").value(requestId));
+    }
+
+    @Test
     @DisplayName("Should filter usage logs by organization_id")
     void shouldFilterUsageLogsByOrganizationId() throws Exception {
         String requestIdA = UUID.randomUUID().toString();
