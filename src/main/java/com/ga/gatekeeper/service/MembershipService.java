@@ -122,6 +122,13 @@ public class MembershipService {
     }
 
     @Transactional
+    public Membership createFromInvite(User user, Organization organization, Role role) {
+        return membershipRepository.findByUserIdAndOrganizationId(user.getId(), organization.getId())
+                .map(existing -> reactivateOrReject(existing, role))
+                .orElseGet(() -> createMembership(user, organization, role));
+    }
+
+    @Transactional
     public Membership add(UUID organizationId, UUID userId, String email, String roleCode) {
         orgAuthorizationService.requireOrgPermission(organizationId, PermissionCodes.ORG_MEMBERS_INVITE);
 
