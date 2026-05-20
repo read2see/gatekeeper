@@ -1,0 +1,77 @@
+services:
+  api_service:
+    build: .
+    restart: always
+    ports:
+      - 8080:8080
+    depends_on:
+      - postgres_db
+      - mailpit
+    links:
+      - postgres_db:database
+      - mailpit:mail
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres_db:5432/keeper
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: 12345678
+      SPRING_MAIL_HOST: mailpit
+      SPRING_MAIL_PORT: 1025
+      APP_BACKEND_BASE_URL: http://localhost:8080
+      APP_MAIL_BASE_URL: http://localhost:8080
+      APP_MAIL_FRONTEND_BASE_URL: http://localhost:3000
+      APP_AVATAR_STORAGE_LOCAL_ROOT_PATH: /app/data/avatars
+      JWT_SECRET: cdV+woOSeK8paiWA6XjpD03SkWz4FeieoMS5wkjCSfs=
+      APP_ENCRYPTION_SECRET: abcdefghijklmnopqrstuvwxyz123456
+      APP_RUN_SEEDERS: "true"
+      APP_DEMO_SEED_ENABLED: "true"
+    volumes:
+      - gatekeeper_avatars:/app/data/avatars
+      - gatekeeper_logs:/app/logs
+    networks:
+      - postgres
+
+  postgres_db:
+    image: "postgres:11.4"
+    restart: always
+    ports:
+      - 5432:5432
+    environment:
+      POSTGRES_DB: keeper
+      POSTGRES_PASSWORD: 12345678
+      PGDATA: /data/postgres
+    volumes:
+      - postgres:/data/postgres
+    networks:
+      - postgres
+
+  pgadmin:
+    container_name: pgadmin_container
+    image: dpage/pgadmin4
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-pgadmin4@pgadmin.org}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-admin}
+    volumes:
+      - pgadmin:/root/.pgadmin
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    networks:
+      - postgres
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: always
+    ports:
+      - 1025:1025
+      - 8025:8025
+    networks:
+      - postgres
+
+networks:
+  postgres:
+    driver: bridge
+
+volumes:
+  postgres:
+  pgadmin:
+  gatekeeper_avatars:
+  gatekeeper_logs:

@@ -87,7 +87,7 @@ public class EmailService {
                     "mail/password-reset",
                     "Reset your Gatekeeper password",
                     mailProperties.getFrontendBaseUrl(),
-                    "/reset-password?token=" + rawToken,
+                    "/auth/reset-password?token=" + rawToken,
                     "resetLink"
             );
         };
