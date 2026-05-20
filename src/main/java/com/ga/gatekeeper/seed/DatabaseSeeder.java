@@ -18,6 +18,7 @@ public class DatabaseSeeder implements CommandLineRunner {
     private final PermissionSeeder permissionSeeder;
     private final RolePermissionSeeder rolePermissionSeeder;
     private final AdminUserSeeder adminUserSeeder;
+    private final DemoSeeder demoSeeder;
     private final boolean runSeeders;
 
     public DatabaseSeeder(
@@ -26,6 +27,7 @@ public class DatabaseSeeder implements CommandLineRunner {
             PermissionSeeder permissionSeeder,
             RolePermissionSeeder rolePermissionSeeder,
             AdminUserSeeder adminUserSeeder,
+            DemoSeeder demoSeeder,
             @Value("${app.run-seeders:true}") boolean runSeeders
     ) {
         this.platformRoleSeeder = platformRoleSeeder;
@@ -33,6 +35,7 @@ public class DatabaseSeeder implements CommandLineRunner {
         this.permissionSeeder = permissionSeeder;
         this.rolePermissionSeeder = rolePermissionSeeder;
         this.adminUserSeeder = adminUserSeeder;
+        this.demoSeeder = demoSeeder;
         this.runSeeders = runSeeders;
     }
 
@@ -49,6 +52,7 @@ public class DatabaseSeeder implements CommandLineRunner {
         permissionSeeder.seed();
         rolePermissionSeeder.seed();
         adminUserSeeder.seed();
+        demoSeeder.seed();
         log.info("DatabaseSeeder: finished");
     }
 }
