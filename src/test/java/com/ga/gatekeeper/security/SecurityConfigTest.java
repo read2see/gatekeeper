@@ -63,6 +63,19 @@ class SecurityConfigTest {
     }
 
     @Test
+    @DisplayName("Should allow unauthenticated users to access Swagger UI assets")
+    void swaggerUiAssetsShouldBePublic() throws Exception {
+        mockMvc.perform(get("/swagger-ui/index.html"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/swagger-ui/swagger-ui.css"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/v3/api-docs/swagger-config"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     @DisplayName("Should reject unauthenticated users from protected endpoints")
     void protectedEndpointShouldRequireAuthentication() throws Exception {
         mockMvc.perform(get("/api/auth/protected"))

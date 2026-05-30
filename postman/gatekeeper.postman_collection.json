@@ -1,0 +1,4146 @@
+{
+  "info": {
+    "_postman_id": "8d2f0642-62c9-46f9-9df9-2a76dfd5d0c7",
+    "name": "Gatekeeper API",
+    "description": "Generated Postman collection for Gatekeeper management and gateway endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "organizationId",
+      "value": "11111111-1111-1111-1111-111111111111",
+      "type": "string"
+    },
+    {
+      "key": "serviceId",
+      "value": "22222222-2222-2222-2222-222222222222",
+      "type": "string"
+    },
+    {
+      "key": "routeRuleId",
+      "value": "33333333-3333-3333-3333-333333333333",
+      "type": "string"
+    },
+    {
+      "key": "consumerId",
+      "value": "44444444-4444-4444-4444-444444444444",
+      "type": "string"
+    },
+    {
+      "key": "apiKeyId",
+      "value": "55555555-5555-5555-5555-555555555555",
+      "type": "string"
+    },
+    {
+      "key": "membershipId",
+      "value": "66666666-6666-6666-6666-666666666666",
+      "type": "string"
+    },
+    {
+      "key": "userId",
+      "value": "77777777-7777-7777-7777-777777777777",
+      "type": "string"
+    },
+    {
+      "key": "roleId",
+      "value": "88888888-8888-8888-8888-888888888888",
+      "type": "string"
+    },
+    {
+      "key": "usageLogId",
+      "value": "99999999-9999-9999-9999-999999999999",
+      "type": "string"
+    },
+    {
+      "key": "orgSlug",
+      "value": "example-org",
+      "type": "string"
+    },
+    {
+      "key": "serviceSlug",
+      "value": "orders-api",
+      "type": "string"
+    },
+    {
+      "key": "orderId",
+      "value": "order-123",
+      "type": "string"
+    },
+    {
+      "key": "gatewayApiKey",
+      "value": "paste-issued-api-key-here",
+      "type": "string"
+    },
+    {
+      "key": "inviteToken",
+      "value": "paste-invite-token-here",
+      "type": "string"
+    },
+    {
+      "key": "verificationToken",
+      "value": "paste-verification-token-here",
+      "type": "string"
+    },
+    {
+      "key": "resetPasswordToken",
+      "value": "paste-reset-token-here",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@gatekeeper.local\",\n  \"password\": \"password123\",\n  \"fullName\": \"Gatekeeper User\",\n  \"inviteToken\": \"{{inviteToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@gatekeeper.local\",\n  \"password\": \"admin@12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Validate Invite",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/invite?token=%7B%7BinviteToken%7D%7D",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "invite"
+              ],
+              "query": [
+                {
+                  "key": "token",
+                  "value": "{{inviteToken}}",
+                  "disabled": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Verify Email",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/verify-email?token=%7B%7BverificationToken%7D%7D",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "verify-email"
+              ],
+              "query": [
+                {
+                  "key": "token",
+                  "value": "{{verificationToken}}",
+                  "disabled": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Resend Verification",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/resend-verification",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "resend-verification"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@gatekeeper.local\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Forgot Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/forgot-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "forgot-password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@gatekeeper.local\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reset Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "reset-password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{resetPasswordToken}}\",\n  \"password\": \"newPassword123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/change-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "change-password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"admin@12345\",\n  \"newPassword\": \"newPassword123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Get Current Profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Current Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "me"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Updated Gatekeeper User\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Deactivate Current User",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "me",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Upload Avatar",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me/avatar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "me",
+                "avatar"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete Avatar",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me/avatar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "me",
+                "avatar"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get User Avatar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}/avatar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userId}}",
+                "avatar"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Organizations",
+      "item": [
+        {
+          "name": "Create Organization",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Example Organization\",\n  \"slug\": \"example-org\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "List Organizations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations?page=0&size=20&sort=createdAt%2Cdesc&search=example&status=ACTIVE&role_code=ORG_OWNER",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "createdAt,desc",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "example",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "ACTIVE",
+                  "disabled": true
+                },
+                {
+                  "key": "role_code",
+                  "value": "ORG_OWNER",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Organization",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Organization",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Example Organization Updated\",\n  \"slug\": \"example-org\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete Organization",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Organization Invites",
+      "item": [
+        {
+          "name": "Create Invite",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/invites",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "invites"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"member@gatekeeper.local\",\n  \"roleCode\": \"ORG_MEMBER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Memberships",
+      "item": [
+        {
+          "name": "List Memberships",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/memberships?page=0&size=20&sort=createdAt%2Cdesc&status=ACTIVE&role_code=ORG_MEMBER&email=member%40gatekeeper.local",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "memberships"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "createdAt,desc",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "ACTIVE",
+                  "disabled": true
+                },
+                {
+                  "key": "role_code",
+                  "value": "ORG_MEMBER",
+                  "disabled": true
+                },
+                {
+                  "key": "email",
+                  "value": "member@gatekeeper.local",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Membership",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/memberships/{{membershipId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "memberships",
+                "{{membershipId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Add Membership By Email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/memberships",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "memberships"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"member@gatekeeper.local\",\n  \"roleCode\": \"ORG_MEMBER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Add Membership By User ID",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/memberships",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "memberships"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"roleCode\": \"ORG_MEMBER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Remove Membership",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/memberships/{{membershipId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "memberships",
+                "{{membershipId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Membership Role",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/memberships/{{membershipId}}/role",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "memberships",
+                "{{membershipId}}",
+                "role"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleCode\": \"ORG_OWNER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "API Services",
+      "item": [
+        {
+          "name": "Create Service",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Orders API\",\n  \"slug\": \"orders-api\",\n  \"baseUrl\": \"http://localhost:8101\",\n  \"internalAuthHeaderName\": \"X-Internal-Secret\",\n  \"internalSecret\": \"dev-secret\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "List Services",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services?page=0&size=20&sort=createdAt%2Cdesc&status=ACTIVE&include_archived=false&search=orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "createdAt,desc",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "ACTIVE",
+                  "disabled": true
+                },
+                {
+                  "key": "include_archived",
+                  "value": "false",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "orders",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Service",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services/{{serviceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services",
+                "{{serviceId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Service",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services/{{serviceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services",
+                "{{serviceId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Orders API\",\n  \"slug\": \"orders-api\",\n  \"baseUrl\": \"http://localhost:8101\",\n  \"internalAuthHeaderName\": \"X-Internal-Secret\",\n  \"internalSecret\": \"rotated-secret\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Update Service Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services/{{serviceId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services",
+                "{{serviceId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete Service",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services/{{serviceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services",
+                "{{serviceId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Import Postman Collection",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services/import/postman?defaultRequiredScope=orders.read&serviceId=%7B%7BserviceId%7D%7D&name=Imported%20Service&slug=imported-service&baseUrl=http%3A%2F%2Flocalhost%3A8101",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services",
+                "import",
+                "postman"
+              ],
+              "query": [
+                {
+                  "key": "defaultRequiredScope",
+                  "value": "orders.read",
+                  "disabled": false
+                },
+                {
+                  "key": "serviceId",
+                  "value": "{{serviceId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "name",
+                  "value": "Imported Service",
+                  "disabled": true
+                },
+                {
+                  "key": "slug",
+                  "value": "imported-service",
+                  "disabled": true
+                },
+                {
+                  "key": "baseUrl",
+                  "value": "http://localhost:8101",
+                  "disabled": true
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Route Rules",
+      "item": [
+        {
+          "name": "Create Route Rule",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services/{{serviceId}}/route-rules",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services",
+                "{{serviceId}}",
+                "route-rules"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"method\": \"GET\",\n  \"pathPattern\": \"/orders/**\",\n  \"requiredScope\": \"orders.read\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "List Route Rules",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services/{{serviceId}}/route-rules?page=0&size=20&sort=createdAt%2Cdesc&method=GET&active=true&search=orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services",
+                "{{serviceId}}",
+                "route-rules"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "createdAt,desc",
+                  "disabled": true
+                },
+                {
+                  "key": "method",
+                  "value": "GET",
+                  "disabled": true
+                },
+                {
+                  "key": "active",
+                  "value": "true",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "orders",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Route Rule",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services/{{serviceId}}/route-rules/{{routeRuleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services",
+                "{{serviceId}}",
+                "route-rules",
+                "{{routeRuleId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Route Rule",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services/{{serviceId}}/route-rules/{{routeRuleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services",
+                "{{serviceId}}",
+                "route-rules",
+                "{{routeRuleId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"method\": \"GET\",\n  \"pathPattern\": \"/orders/**\",\n  \"requiredScope\": \"orders.read\",\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Update Route Rule Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services/{{serviceId}}/route-rules/{{routeRuleId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services",
+                "{{serviceId}}",
+                "route-rules",
+                "{{routeRuleId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete Route Rule",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services/{{serviceId}}/route-rules/{{routeRuleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services",
+                "{{serviceId}}",
+                "route-rules",
+                "{{routeRuleId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "API Consumers",
+      "item": [
+        {
+          "name": "Create Consumer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/consumers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "consumers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Partner App\",\n  \"type\": \"PARTNER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "List Consumers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/consumers?page=0&size=20&sort=createdAt%2Cdesc&type=PARTNER&status=ACTIVE&search=partner",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "consumers"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "createdAt,desc",
+                  "disabled": true
+                },
+                {
+                  "key": "type",
+                  "value": "PARTNER",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "ACTIVE",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "partner",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Consumer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/consumers/{{consumerId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "consumers",
+                "{{consumerId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Consumer",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/consumers/{{consumerId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "consumers",
+                "{{consumerId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Partner App Updated\",\n  \"type\": \"PARTNER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Update Consumer Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/consumers/{{consumerId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "consumers",
+                "{{consumerId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete Consumer",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/consumers/{{consumerId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "consumers",
+                "{{consumerId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "API Keys",
+      "item": [
+        {
+          "name": "Create API Key",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services/{{serviceId}}/api-keys",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services",
+                "{{serviceId}}",
+                "api-keys"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"consumerId\": \"{{consumerId}}\",\n  \"name\": \"Partner read key\",\n  \"scopes\": [\n    \"orders.read\"\n  ],\n  \"expiresAt\": \"2026-12-31T23:59:59\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "List API Keys",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services/{{serviceId}}/api-keys?page=0&size=20&sort=createdAt%2Cdesc&consumer_id=%7B%7BconsumerId%7D%7D&status=ACTIVE&scope=orders.read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services",
+                "{{serviceId}}",
+                "api-keys"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "createdAt,desc",
+                  "disabled": true
+                },
+                {
+                  "key": "consumer_id",
+                  "value": "{{consumerId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "ACTIVE",
+                  "disabled": true
+                },
+                {
+                  "key": "scope",
+                  "value": "orders.read",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get API Key",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services/{{serviceId}}/api-keys/{{apiKeyId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services",
+                "{{serviceId}}",
+                "api-keys",
+                "{{apiKeyId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update API Key Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services/{{serviceId}}/api-keys/{{apiKeyId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services",
+                "{{serviceId}}",
+                "api-keys",
+                "{{apiKeyId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Update API Key Scopes",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services/{{serviceId}}/api-keys/{{apiKeyId}}/scopes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services",
+                "{{serviceId}}",
+                "api-keys",
+                "{{apiKeyId}}",
+                "scopes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scopes\": [\n    \"orders.read\",\n    \"orders.write\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete API Key",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services/{{serviceId}}/api-keys/{{apiKeyId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services",
+                "{{serviceId}}",
+                "api-keys",
+                "{{apiKeyId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rate Limit Policy",
+      "item": [
+        {
+          "name": "Create Rate Limit Policy",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services/{{serviceId}}/api-keys/{{apiKeyId}}/rate-limit-policy",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services",
+                "{{serviceId}}",
+                "api-keys",
+                "{{apiKeyId}}",
+                "rate-limit-policy"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"requestLimit\": 1000,\n  \"windowUnit\": \"MINUTES\",\n  \"windowSize\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get Rate Limit Policy",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services/{{serviceId}}/api-keys/{{apiKeyId}}/rate-limit-policy",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services",
+                "{{serviceId}}",
+                "api-keys",
+                "{{apiKeyId}}",
+                "rate-limit-policy"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Rate Limit Policy",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services/{{serviceId}}/api-keys/{{apiKeyId}}/rate-limit-policy",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services",
+                "{{serviceId}}",
+                "api-keys",
+                "{{apiKeyId}}",
+                "rate-limit-policy"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"requestLimit\": 2000,\n  \"windowUnit\": \"MINUTES\",\n  \"windowSize\": 1,\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Update Rate Limit Policy Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services/{{serviceId}}/api-keys/{{apiKeyId}}/rate-limit-policy/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services",
+                "{{serviceId}}",
+                "api-keys",
+                "{{apiKeyId}}",
+                "rate-limit-policy",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete Rate Limit Policy",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/services/{{serviceId}}/api-keys/{{apiKeyId}}/rate-limit-policy",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "services",
+                "{{serviceId}}",
+                "api-keys",
+                "{{apiKeyId}}",
+                "rate-limit-policy"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Usage Logs",
+      "item": [
+        {
+          "name": "List Organization Usage Logs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/usage-logs?page=0&size=20&sort=createdAt%2Cdesc&service_id=%7B%7BserviceId%7D%7D&consumer_id=%7B%7BconsumerId%7D%7D&api_key_id=%7B%7BapiKeyId%7D%7D&method=GET&status_code=200&rate_limited=false&created_from=2026-01-01T00%3A00%3A00&created_to=2026-12-31T23%3A59%3A59&error_code=ROUTE_NOT_FOUND&search=%2Forders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "usage-logs"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "createdAt,desc",
+                  "disabled": true
+                },
+                {
+                  "key": "service_id",
+                  "value": "{{serviceId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "consumer_id",
+                  "value": "{{consumerId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "api_key_id",
+                  "value": "{{apiKeyId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "method",
+                  "value": "GET",
+                  "disabled": true
+                },
+                {
+                  "key": "status_code",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "rate_limited",
+                  "value": "false",
+                  "disabled": true
+                },
+                {
+                  "key": "created_from",
+                  "value": "2026-01-01T00:00:00",
+                  "disabled": true
+                },
+                {
+                  "key": "created_to",
+                  "value": "2026-12-31T23:59:59",
+                  "disabled": true
+                },
+                {
+                  "key": "error_code",
+                  "value": "ROUTE_NOT_FOUND",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "/orders",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Organization Usage Log",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/usage-logs/{{usageLogId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "usage-logs",
+                "{{usageLogId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Organization Analytics",
+      "item": [
+        {
+          "name": "Overview",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/analytics/overview?service_id=%7B%7BserviceId%7D%7D&consumer_id=%7B%7BconsumerId%7D%7D&api_key_id=%7B%7BapiKeyId%7D%7D&method=GET&status_code=200&rate_limited=false&created_from=2026-01-01T00%3A00%3A00&created_to=2026-12-31T23%3A59%3A59",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "analytics",
+                "overview"
+              ],
+              "query": [
+                {
+                  "key": "service_id",
+                  "value": "{{serviceId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "consumer_id",
+                  "value": "{{consumerId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "api_key_id",
+                  "value": "{{apiKeyId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "method",
+                  "value": "GET",
+                  "disabled": true
+                },
+                {
+                  "key": "status_code",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "rate_limited",
+                  "value": "false",
+                  "disabled": true
+                },
+                {
+                  "key": "created_from",
+                  "value": "2026-01-01T00:00:00",
+                  "disabled": true
+                },
+                {
+                  "key": "created_to",
+                  "value": "2026-12-31T23:59:59",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Timeseries",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/analytics/timeseries?bucket=DAY&service_id=%7B%7BserviceId%7D%7D&consumer_id=%7B%7BconsumerId%7D%7D&api_key_id=%7B%7BapiKeyId%7D%7D&method=GET&status_code=200&rate_limited=false&created_from=2026-01-01T00%3A00%3A00&created_to=2026-12-31T23%3A59%3A59",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "analytics",
+                "timeseries"
+              ],
+              "query": [
+                {
+                  "key": "bucket",
+                  "value": "DAY",
+                  "disabled": false
+                },
+                {
+                  "key": "service_id",
+                  "value": "{{serviceId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "consumer_id",
+                  "value": "{{consumerId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "api_key_id",
+                  "value": "{{apiKeyId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "method",
+                  "value": "GET",
+                  "disabled": true
+                },
+                {
+                  "key": "status_code",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "rate_limited",
+                  "value": "false",
+                  "disabled": true
+                },
+                {
+                  "key": "created_from",
+                  "value": "2026-01-01T00:00:00",
+                  "disabled": true
+                },
+                {
+                  "key": "created_to",
+                  "value": "2026-12-31T23:59:59",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Breakdown Services",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/analytics/breakdown/services?service_id=%7B%7BserviceId%7D%7D&consumer_id=%7B%7BconsumerId%7D%7D&api_key_id=%7B%7BapiKeyId%7D%7D&method=GET&status_code=200&rate_limited=false&created_from=2026-01-01T00%3A00%3A00&created_to=2026-12-31T23%3A59%3A59",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "analytics",
+                "breakdown",
+                "services"
+              ],
+              "query": [
+                {
+                  "key": "service_id",
+                  "value": "{{serviceId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "consumer_id",
+                  "value": "{{consumerId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "api_key_id",
+                  "value": "{{apiKeyId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "method",
+                  "value": "GET",
+                  "disabled": true
+                },
+                {
+                  "key": "status_code",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "rate_limited",
+                  "value": "false",
+                  "disabled": true
+                },
+                {
+                  "key": "created_from",
+                  "value": "2026-01-01T00:00:00",
+                  "disabled": true
+                },
+                {
+                  "key": "created_to",
+                  "value": "2026-12-31T23:59:59",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Breakdown Consumers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/analytics/breakdown/consumers?service_id=%7B%7BserviceId%7D%7D&consumer_id=%7B%7BconsumerId%7D%7D&api_key_id=%7B%7BapiKeyId%7D%7D&method=GET&status_code=200&rate_limited=false&created_from=2026-01-01T00%3A00%3A00&created_to=2026-12-31T23%3A59%3A59",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "analytics",
+                "breakdown",
+                "consumers"
+              ],
+              "query": [
+                {
+                  "key": "service_id",
+                  "value": "{{serviceId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "consumer_id",
+                  "value": "{{consumerId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "api_key_id",
+                  "value": "{{apiKeyId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "method",
+                  "value": "GET",
+                  "disabled": true
+                },
+                {
+                  "key": "status_code",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "rate_limited",
+                  "value": "false",
+                  "disabled": true
+                },
+                {
+                  "key": "created_from",
+                  "value": "2026-01-01T00:00:00",
+                  "disabled": true
+                },
+                {
+                  "key": "created_to",
+                  "value": "2026-12-31T23:59:59",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Breakdown API Keys",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/analytics/breakdown/api-keys?service_id=%7B%7BserviceId%7D%7D&consumer_id=%7B%7BconsumerId%7D%7D&api_key_id=%7B%7BapiKeyId%7D%7D&method=GET&status_code=200&rate_limited=false&created_from=2026-01-01T00%3A00%3A00&created_to=2026-12-31T23%3A59%3A59",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "analytics",
+                "breakdown",
+                "api-keys"
+              ],
+              "query": [
+                {
+                  "key": "service_id",
+                  "value": "{{serviceId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "consumer_id",
+                  "value": "{{consumerId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "api_key_id",
+                  "value": "{{apiKeyId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "method",
+                  "value": "GET",
+                  "disabled": true
+                },
+                {
+                  "key": "status_code",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "rate_limited",
+                  "value": "false",
+                  "disabled": true
+                },
+                {
+                  "key": "created_from",
+                  "value": "2026-01-01T00:00:00",
+                  "disabled": true
+                },
+                {
+                  "key": "created_to",
+                  "value": "2026-12-31T23:59:59",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Breakdown Methods",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/analytics/breakdown/methods?service_id=%7B%7BserviceId%7D%7D&consumer_id=%7B%7BconsumerId%7D%7D&api_key_id=%7B%7BapiKeyId%7D%7D&method=GET&status_code=200&rate_limited=false&created_from=2026-01-01T00%3A00%3A00&created_to=2026-12-31T23%3A59%3A59",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "analytics",
+                "breakdown",
+                "methods"
+              ],
+              "query": [
+                {
+                  "key": "service_id",
+                  "value": "{{serviceId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "consumer_id",
+                  "value": "{{consumerId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "api_key_id",
+                  "value": "{{apiKeyId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "method",
+                  "value": "GET",
+                  "disabled": true
+                },
+                {
+                  "key": "status_code",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "rate_limited",
+                  "value": "false",
+                  "disabled": true
+                },
+                {
+                  "key": "created_from",
+                  "value": "2026-01-01T00:00:00",
+                  "disabled": true
+                },
+                {
+                  "key": "created_to",
+                  "value": "2026-12-31T23:59:59",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Breakdown Status Codes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/analytics/breakdown/status-codes?service_id=%7B%7BserviceId%7D%7D&consumer_id=%7B%7BconsumerId%7D%7D&api_key_id=%7B%7BapiKeyId%7D%7D&method=GET&status_code=200&rate_limited=false&created_from=2026-01-01T00%3A00%3A00&created_to=2026-12-31T23%3A59%3A59",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "analytics",
+                "breakdown",
+                "status-codes"
+              ],
+              "query": [
+                {
+                  "key": "service_id",
+                  "value": "{{serviceId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "consumer_id",
+                  "value": "{{consumerId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "api_key_id",
+                  "value": "{{apiKeyId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "method",
+                  "value": "GET",
+                  "disabled": true
+                },
+                {
+                  "key": "status_code",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "rate_limited",
+                  "value": "false",
+                  "disabled": true
+                },
+                {
+                  "key": "created_from",
+                  "value": "2026-01-01T00:00:00",
+                  "disabled": true
+                },
+                {
+                  "key": "created_to",
+                  "value": "2026-12-31T23:59:59",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Top Paths",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/analytics/breakdown/top-paths?limit=10&service_id=%7B%7BserviceId%7D%7D&consumer_id=%7B%7BconsumerId%7D%7D&api_key_id=%7B%7BapiKeyId%7D%7D&method=GET&status_code=200&rate_limited=false&created_from=2026-01-01T00%3A00%3A00&created_to=2026-12-31T23%3A59%3A59",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "analytics",
+                "breakdown",
+                "top-paths"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10",
+                  "disabled": true
+                },
+                {
+                  "key": "service_id",
+                  "value": "{{serviceId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "consumer_id",
+                  "value": "{{consumerId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "api_key_id",
+                  "value": "{{apiKeyId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "method",
+                  "value": "GET",
+                  "disabled": true
+                },
+                {
+                  "key": "status_code",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "rate_limited",
+                  "value": "false",
+                  "disabled": true
+                },
+                {
+                  "key": "created_from",
+                  "value": "2026-01-01T00:00:00",
+                  "disabled": true
+                },
+                {
+                  "key": "created_to",
+                  "value": "2026-12-31T23:59:59",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Slowest Paths",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/organizations/{{organizationId}}/analytics/breakdown/slowest-paths?limit=10&service_id=%7B%7BserviceId%7D%7D&consumer_id=%7B%7BconsumerId%7D%7D&api_key_id=%7B%7BapiKeyId%7D%7D&method=GET&status_code=200&rate_limited=false&created_from=2026-01-01T00%3A00%3A00&created_to=2026-12-31T23%3A59%3A59",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "organizations",
+                "{{organizationId}}",
+                "analytics",
+                "breakdown",
+                "slowest-paths"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10",
+                  "disabled": true
+                },
+                {
+                  "key": "service_id",
+                  "value": "{{serviceId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "consumer_id",
+                  "value": "{{consumerId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "api_key_id",
+                  "value": "{{apiKeyId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "method",
+                  "value": "GET",
+                  "disabled": true
+                },
+                {
+                  "key": "status_code",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "rate_limited",
+                  "value": "false",
+                  "disabled": true
+                },
+                {
+                  "key": "created_from",
+                  "value": "2026-01-01T00:00:00",
+                  "disabled": true
+                },
+                {
+                  "key": "created_to",
+                  "value": "2026-12-31T23:59:59",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Platform Admin",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "health"
+              ]
+            }
+          }
+        },
+        {
+          "name": "List Organizations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/organizations?page=0&size=20&sort=createdAt%2Cdesc&status=ACTIVE&search=example",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "organizations"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "createdAt,desc",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "ACTIVE",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "example",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Organization",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/organizations/{{organizationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "organizations",
+                "{{organizationId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Organization Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/organizations/{{organizationId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "organizations",
+                "{{organizationId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Suspend Organization",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/organizations/{{organizationId}}/suspend",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "organizations",
+                "{{organizationId}}",
+                "suspend"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reactivate Organization",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/organizations/{{organizationId}}/reactivate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "organizations",
+                "{{organizationId}}",
+                "reactivate"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Inspect Organization Support",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/support/organizations/{{organizationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "support",
+                "organizations",
+                "{{organizationId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "List Users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users?page=0&size=20&sort=createdAt%2Cdesc&email=admin%40gatekeeper.local&active=true&includeDeleted=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "createdAt,desc",
+                  "disabled": true
+                },
+                {
+                  "key": "email",
+                  "value": "admin@gatekeeper.local",
+                  "disabled": true
+                },
+                {
+                  "key": "active",
+                  "value": "true",
+                  "disabled": true
+                },
+                {
+                  "key": "includeDeleted",
+                  "value": "false",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get User",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{userId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update User Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{userId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Suspend User",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}/suspend",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{userId}}",
+                "suspend"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reactivate User",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}/reactivate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{userId}}",
+                "reactivate"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete User",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{userId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Inspect User Support",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/support/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "support",
+                "users",
+                "{{userId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Platform Roles",
+      "item": [
+        {
+          "name": "List Roles",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "roles"
+              ]
+            }
+          }
+        },
+        {
+          "name": "List User Roles",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{userId}}",
+                "roles"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Assign User Role By Code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{userId}}",
+                "roles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleCode\": \"PLATFORM_ADMIN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Assign User Role By ID",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{userId}}",
+                "roles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleId\": \"{{roleId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Remove User Role",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}/roles/{{roleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{userId}}",
+                "roles",
+                "{{roleId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Platform Usage Logs",
+      "item": [
+        {
+          "name": "List Platform Usage Logs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/usage-logs?page=0&size=20&sort=createdAt%2Cdesc&organization_id=%7B%7BorganizationId%7D%7D&service_id=%7B%7BserviceId%7D%7D&consumer_id=%7B%7BconsumerId%7D%7D&api_key_id=%7B%7BapiKeyId%7D%7D&method=GET&status_code=200&rate_limited=false&created_from=2026-01-01T00%3A00%3A00&created_to=2026-12-31T23%3A59%3A59&error_code=ROUTE_NOT_FOUND&search=%2Forders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "usage-logs"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "createdAt,desc",
+                  "disabled": true
+                },
+                {
+                  "key": "organization_id",
+                  "value": "{{organizationId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "service_id",
+                  "value": "{{serviceId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "consumer_id",
+                  "value": "{{consumerId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "api_key_id",
+                  "value": "{{apiKeyId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "method",
+                  "value": "GET",
+                  "disabled": true
+                },
+                {
+                  "key": "status_code",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "rate_limited",
+                  "value": "false",
+                  "disabled": true
+                },
+                {
+                  "key": "created_from",
+                  "value": "2026-01-01T00:00:00",
+                  "disabled": true
+                },
+                {
+                  "key": "created_to",
+                  "value": "2026-12-31T23:59:59",
+                  "disabled": true
+                },
+                {
+                  "key": "error_code",
+                  "value": "ROUTE_NOT_FOUND",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "/orders",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Platform Usage Log",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/usage-logs/{{usageLogId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "usage-logs",
+                "{{usageLogId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Platform Analytics",
+      "item": [
+        {
+          "name": "Overview",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/analytics/overview?organization_id=%7B%7BorganizationId%7D%7D&service_id=%7B%7BserviceId%7D%7D&consumer_id=%7B%7BconsumerId%7D%7D&api_key_id=%7B%7BapiKeyId%7D%7D&method=GET&status_code=200&rate_limited=false&created_from=2026-01-01T00%3A00%3A00&created_to=2026-12-31T23%3A59%3A59",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "analytics",
+                "overview"
+              ],
+              "query": [
+                {
+                  "key": "organization_id",
+                  "value": "{{organizationId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "service_id",
+                  "value": "{{serviceId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "consumer_id",
+                  "value": "{{consumerId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "api_key_id",
+                  "value": "{{apiKeyId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "method",
+                  "value": "GET",
+                  "disabled": true
+                },
+                {
+                  "key": "status_code",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "rate_limited",
+                  "value": "false",
+                  "disabled": true
+                },
+                {
+                  "key": "created_from",
+                  "value": "2026-01-01T00:00:00",
+                  "disabled": true
+                },
+                {
+                  "key": "created_to",
+                  "value": "2026-12-31T23:59:59",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Timeseries",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/analytics/timeseries?bucket=DAY&organization_id=%7B%7BorganizationId%7D%7D&service_id=%7B%7BserviceId%7D%7D&consumer_id=%7B%7BconsumerId%7D%7D&api_key_id=%7B%7BapiKeyId%7D%7D&method=GET&status_code=200&rate_limited=false&created_from=2026-01-01T00%3A00%3A00&created_to=2026-12-31T23%3A59%3A59",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "analytics",
+                "timeseries"
+              ],
+              "query": [
+                {
+                  "key": "bucket",
+                  "value": "DAY",
+                  "disabled": false
+                },
+                {
+                  "key": "organization_id",
+                  "value": "{{organizationId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "service_id",
+                  "value": "{{serviceId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "consumer_id",
+                  "value": "{{consumerId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "api_key_id",
+                  "value": "{{apiKeyId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "method",
+                  "value": "GET",
+                  "disabled": true
+                },
+                {
+                  "key": "status_code",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "rate_limited",
+                  "value": "false",
+                  "disabled": true
+                },
+                {
+                  "key": "created_from",
+                  "value": "2026-01-01T00:00:00",
+                  "disabled": true
+                },
+                {
+                  "key": "created_to",
+                  "value": "2026-12-31T23:59:59",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Breakdown Organizations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/analytics/breakdown/organizations?organization_id=%7B%7BorganizationId%7D%7D&service_id=%7B%7BserviceId%7D%7D&consumer_id=%7B%7BconsumerId%7D%7D&api_key_id=%7B%7BapiKeyId%7D%7D&method=GET&status_code=200&rate_limited=false&created_from=2026-01-01T00%3A00%3A00&created_to=2026-12-31T23%3A59%3A59",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "analytics",
+                "breakdown",
+                "organizations"
+              ],
+              "query": [
+                {
+                  "key": "organization_id",
+                  "value": "{{organizationId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "service_id",
+                  "value": "{{serviceId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "consumer_id",
+                  "value": "{{consumerId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "api_key_id",
+                  "value": "{{apiKeyId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "method",
+                  "value": "GET",
+                  "disabled": true
+                },
+                {
+                  "key": "status_code",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "rate_limited",
+                  "value": "false",
+                  "disabled": true
+                },
+                {
+                  "key": "created_from",
+                  "value": "2026-01-01T00:00:00",
+                  "disabled": true
+                },
+                {
+                  "key": "created_to",
+                  "value": "2026-12-31T23:59:59",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Breakdown Services",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/analytics/breakdown/services?organization_id=%7B%7BorganizationId%7D%7D&service_id=%7B%7BserviceId%7D%7D&consumer_id=%7B%7BconsumerId%7D%7D&api_key_id=%7B%7BapiKeyId%7D%7D&method=GET&status_code=200&rate_limited=false&created_from=2026-01-01T00%3A00%3A00&created_to=2026-12-31T23%3A59%3A59",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "analytics",
+                "breakdown",
+                "services"
+              ],
+              "query": [
+                {
+                  "key": "organization_id",
+                  "value": "{{organizationId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "service_id",
+                  "value": "{{serviceId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "consumer_id",
+                  "value": "{{consumerId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "api_key_id",
+                  "value": "{{apiKeyId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "method",
+                  "value": "GET",
+                  "disabled": true
+                },
+                {
+                  "key": "status_code",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "rate_limited",
+                  "value": "false",
+                  "disabled": true
+                },
+                {
+                  "key": "created_from",
+                  "value": "2026-01-01T00:00:00",
+                  "disabled": true
+                },
+                {
+                  "key": "created_to",
+                  "value": "2026-12-31T23:59:59",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Breakdown Consumers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/analytics/breakdown/consumers?organization_id=%7B%7BorganizationId%7D%7D&service_id=%7B%7BserviceId%7D%7D&consumer_id=%7B%7BconsumerId%7D%7D&api_key_id=%7B%7BapiKeyId%7D%7D&method=GET&status_code=200&rate_limited=false&created_from=2026-01-01T00%3A00%3A00&created_to=2026-12-31T23%3A59%3A59",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "analytics",
+                "breakdown",
+                "consumers"
+              ],
+              "query": [
+                {
+                  "key": "organization_id",
+                  "value": "{{organizationId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "service_id",
+                  "value": "{{serviceId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "consumer_id",
+                  "value": "{{consumerId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "api_key_id",
+                  "value": "{{apiKeyId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "method",
+                  "value": "GET",
+                  "disabled": true
+                },
+                {
+                  "key": "status_code",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "rate_limited",
+                  "value": "false",
+                  "disabled": true
+                },
+                {
+                  "key": "created_from",
+                  "value": "2026-01-01T00:00:00",
+                  "disabled": true
+                },
+                {
+                  "key": "created_to",
+                  "value": "2026-12-31T23:59:59",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Breakdown API Keys",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/analytics/breakdown/api-keys?organization_id=%7B%7BorganizationId%7D%7D&service_id=%7B%7BserviceId%7D%7D&consumer_id=%7B%7BconsumerId%7D%7D&api_key_id=%7B%7BapiKeyId%7D%7D&method=GET&status_code=200&rate_limited=false&created_from=2026-01-01T00%3A00%3A00&created_to=2026-12-31T23%3A59%3A59",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "analytics",
+                "breakdown",
+                "api-keys"
+              ],
+              "query": [
+                {
+                  "key": "organization_id",
+                  "value": "{{organizationId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "service_id",
+                  "value": "{{serviceId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "consumer_id",
+                  "value": "{{consumerId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "api_key_id",
+                  "value": "{{apiKeyId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "method",
+                  "value": "GET",
+                  "disabled": true
+                },
+                {
+                  "key": "status_code",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "rate_limited",
+                  "value": "false",
+                  "disabled": true
+                },
+                {
+                  "key": "created_from",
+                  "value": "2026-01-01T00:00:00",
+                  "disabled": true
+                },
+                {
+                  "key": "created_to",
+                  "value": "2026-12-31T23:59:59",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Breakdown Status Codes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/analytics/breakdown/status-codes?organization_id=%7B%7BorganizationId%7D%7D&service_id=%7B%7BserviceId%7D%7D&consumer_id=%7B%7BconsumerId%7D%7D&api_key_id=%7B%7BapiKeyId%7D%7D&method=GET&status_code=200&rate_limited=false&created_from=2026-01-01T00%3A00%3A00&created_to=2026-12-31T23%3A59%3A59",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "analytics",
+                "breakdown",
+                "status-codes"
+              ],
+              "query": [
+                {
+                  "key": "organization_id",
+                  "value": "{{organizationId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "service_id",
+                  "value": "{{serviceId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "consumer_id",
+                  "value": "{{consumerId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "api_key_id",
+                  "value": "{{apiKeyId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "method",
+                  "value": "GET",
+                  "disabled": true
+                },
+                {
+                  "key": "status_code",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "rate_limited",
+                  "value": "false",
+                  "disabled": true
+                },
+                {
+                  "key": "created_from",
+                  "value": "2026-01-01T00:00:00",
+                  "disabled": true
+                },
+                {
+                  "key": "created_to",
+                  "value": "2026-12-31T23:59:59",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Top Paths",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/analytics/breakdown/top-paths?limit=10&organization_id=%7B%7BorganizationId%7D%7D&service_id=%7B%7BserviceId%7D%7D&consumer_id=%7B%7BconsumerId%7D%7D&api_key_id=%7B%7BapiKeyId%7D%7D&method=GET&status_code=200&rate_limited=false&created_from=2026-01-01T00%3A00%3A00&created_to=2026-12-31T23%3A59%3A59",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "analytics",
+                "breakdown",
+                "top-paths"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10",
+                  "disabled": true
+                },
+                {
+                  "key": "organization_id",
+                  "value": "{{organizationId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "service_id",
+                  "value": "{{serviceId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "consumer_id",
+                  "value": "{{consumerId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "api_key_id",
+                  "value": "{{apiKeyId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "method",
+                  "value": "GET",
+                  "disabled": true
+                },
+                {
+                  "key": "status_code",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "rate_limited",
+                  "value": "false",
+                  "disabled": true
+                },
+                {
+                  "key": "created_from",
+                  "value": "2026-01-01T00:00:00",
+                  "disabled": true
+                },
+                {
+                  "key": "created_to",
+                  "value": "2026-12-31T23:59:59",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Slowest Paths",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/analytics/breakdown/slowest-paths?limit=10&organization_id=%7B%7BorganizationId%7D%7D&service_id=%7B%7BserviceId%7D%7D&consumer_id=%7B%7BconsumerId%7D%7D&api_key_id=%7B%7BapiKeyId%7D%7D&method=GET&status_code=200&rate_limited=false&created_from=2026-01-01T00%3A00%3A00&created_to=2026-12-31T23%3A59%3A59",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "analytics",
+                "breakdown",
+                "slowest-paths"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10",
+                  "disabled": true
+                },
+                {
+                  "key": "organization_id",
+                  "value": "{{organizationId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "service_id",
+                  "value": "{{serviceId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "consumer_id",
+                  "value": "{{consumerId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "api_key_id",
+                  "value": "{{apiKeyId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "method",
+                  "value": "GET",
+                  "disabled": true
+                },
+                {
+                  "key": "status_code",
+                  "value": "200",
+                  "disabled": true
+                },
+                {
+                  "key": "rate_limited",
+                  "value": "false",
+                  "disabled": true
+                },
+                {
+                  "key": "created_from",
+                  "value": "2026-01-01T00:00:00",
+                  "disabled": true
+                },
+                {
+                  "key": "created_to",
+                  "value": "2026-12-31T23:59:59",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Gateway Proxy",
+      "item": [
+        {
+          "name": "Proxy GET",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{gatewayApiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/gateway/{{orgSlug}}/{{serviceSlug}}/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "gateway",
+                "{{orgSlug}}",
+                "{{serviceSlug}}",
+                "orders"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Proxy POST",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Api-Key",
+                "value": "{{gatewayApiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/gateway/{{orgSlug}}/{{serviceSlug}}/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "gateway",
+                "{{orgSlug}}",
+                "{{serviceSlug}}",
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"itemId\": \"SKU-001\",\n  \"quantity\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Proxy PUT",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Api-Key",
+                "value": "{{gatewayApiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/gateway/{{orgSlug}}/{{serviceSlug}}/orders/{{orderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "gateway",
+                "{{orgSlug}}",
+                "{{serviceSlug}}",
+                "orders",
+                "{{orderId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CONFIRMED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Proxy PATCH",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Api-Key",
+                "value": "{{gatewayApiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/gateway/{{orgSlug}}/{{serviceSlug}}/orders/{{orderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "gateway",
+                "{{orgSlug}}",
+                "{{serviceSlug}}",
+                "orders",
+                "{{orderId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"SHIPPED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Proxy DELETE",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{gatewayApiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/gateway/{{orgSlug}}/{{serviceSlug}}/orders/{{orderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "gateway",
+                "{{orgSlug}}",
+                "{{serviceSlug}}",
+                "orders",
+                "{{orderId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Proxy HEAD",
+          "request": {
+            "method": "HEAD",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{gatewayApiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/gateway/{{orgSlug}}/{{serviceSlug}}/orders/{{orderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "gateway",
+                "{{orgSlug}}",
+                "{{serviceSlug}}",
+                "orders",
+                "{{orderId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Proxy OPTIONS",
+          "request": {
+            "method": "OPTIONS",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{gatewayApiKey}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/gateway/{{orgSlug}}/{{serviceSlug}}/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "gateway",
+                "{{orgSlug}}",
+                "{{serviceSlug}}",
+                "orders"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
