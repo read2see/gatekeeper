@@ -120,7 +120,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"user@gatekeeper.local\",\n  \"password\": \"password123\",\n  \"fullName\": \"Gatekeeper User\",\n  \"inviteToken\": \"{{inviteToken}}\"\n}",
+              "raw": "{\n  \"email\": \"user@gatekeeper.local\",\n  \"password\": \"password123\",\n  \"full_name\": \"Gatekeeper User\",\n  \"invite_token\": \"{{inviteToken}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -371,7 +371,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"currentPassword\": \"admin@12345\",\n  \"newPassword\": \"newPassword123\"\n}",
+              "raw": "{\n  \"current_password\": \"admin@12345\",\n  \"new_password\": \"newPassword123\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -427,7 +427,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Updated Gatekeeper User\"\n}",
+              "raw": "{\n  \"full_name\": \"Updated Gatekeeper User\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -722,7 +722,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"member@gatekeeper.local\",\n  \"roleCode\": \"ORG_MEMBER\"\n}",
+              "raw": "{\n  \"email\": \"member@gatekeeper.local\",\n  \"role_code\": \"ORG_MEMBER\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -832,7 +832,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"member@gatekeeper.local\",\n  \"roleCode\": \"ORG_MEMBER\"\n}",
+              "raw": "{\n  \"email\": \"member@gatekeeper.local\",\n  \"role_code\": \"ORG_MEMBER\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -866,7 +866,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"roleCode\": \"ORG_MEMBER\"\n}",
+              "raw": "{\n  \"user_id\": \"{{userId}}\",\n  \"role_code\": \"ORG_MEMBER\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -922,7 +922,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"roleCode\": \"ORG_OWNER\"\n}",
+              "raw": "{\n  \"role_code\": \"ORG_OWNER\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -961,7 +961,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Orders API\",\n  \"slug\": \"orders-api\",\n  \"baseUrl\": \"http://localhost:8101\",\n  \"internalAuthHeaderName\": \"X-Internal-Secret\",\n  \"internalSecret\": \"dev-secret\"\n}",
+              "raw": "{\n  \"name\": \"Orders API\",\n  \"slug\": \"orders-api\",\n  \"base_url\": \"http://localhost:8101\",\n  \"internal_auth_header_name\": \"X-Internal-Secret\",\n  \"internal_secret\": \"dev-secret\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1067,7 +1067,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Orders API\",\n  \"slug\": \"orders-api\",\n  \"baseUrl\": \"http://localhost:8101\",\n  \"internalAuthHeaderName\": \"X-Internal-Secret\",\n  \"internalSecret\": \"rotated-secret\"\n}",
+              "raw": "{\n  \"name\": \"Orders API\",\n  \"slug\": \"orders-api\",\n  \"base_url\": \"http://localhost:8101\",\n  \"internal_auth_header_name\": \"X-Internal-Secret\",\n  \"internal_secret\": \"rotated-secret\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1222,7 +1222,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"method\": \"GET\",\n  \"pathPattern\": \"/orders/**\",\n  \"requiredScope\": \"orders.read\"\n}",
+              "raw": "{\n  \"method\": \"GET\",\n  \"path_pattern\": \"/orders/**\",\n  \"required_scope\": \"orders.read\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1334,7 +1334,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"method\": \"GET\",\n  \"pathPattern\": \"/orders/**\",\n  \"requiredScope\": \"orders.read\",\n  \"active\": true\n}",
+              "raw": "{\n  \"method\": \"GET\",\n  \"path_pattern\": \"/orders/**\",\n  \"required_scope\": \"orders.read\",\n  \"active\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1636,7 +1636,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"consumerId\": \"{{consumerId}}\",\n  \"name\": \"Partner read key\",\n  \"scopes\": [\n    \"orders.read\"\n  ],\n  \"expiresAt\": \"2026-12-31T23:59:59\"\n}",
+              "raw": "{\n  \"consumer_id\": \"{{consumerId}}\",\n  \"name\": \"Partner read key\",\n  \"scopes\": [\n    \"orders.read\"\n  ],\n  \"expires_at\": \"2026-12-31T23:59:59\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1852,7 +1852,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"requestLimit\": 1000,\n  \"windowUnit\": \"MINUTES\",\n  \"windowSize\": 1\n}",
+              "raw": "{\n  \"request_limit\": 1000,\n  \"window_unit\": \"MINUTES\",\n  \"window_size\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1913,7 +1913,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"requestLimit\": 2000,\n  \"windowUnit\": \"MINUTES\",\n  \"windowSize\": 1,\n  \"active\": true\n}",
+              "raw": "{\n  \"request_limit\": 2000,\n  \"window_unit\": \"MINUTES\",\n  \"window_size\": 1,\n  \"active\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3114,7 +3114,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"roleCode\": \"PLATFORM_ADMIN\"\n}",
+              "raw": "{\n  \"role_code\": \"PLATFORM_ADMIN\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3149,7 +3149,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"roleId\": \"{{roleId}}\"\n}",
+              "raw": "{\n  \"role_id\": \"{{roleId}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3974,7 +3974,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"itemId\": \"SKU-001\",\n  \"quantity\": 2\n}",
+              "raw": "{\n  \"item_id\": \"SKU-001\",\n  \"quantity\": 2\n}",
               "options": {
                 "raw": {
                   "language": "json"
