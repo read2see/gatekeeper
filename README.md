@@ -130,19 +130,6 @@ Remove containers and named volumes:
 docker compose down -v
 ```
 
-## Optional Simulator Services
-
-The repository includes two lightweight simulator services that can act as upstream APIs for gateway testing:
-
-- `organization-registered-service` on port `8101`
-- `partner-consumer-service` on port `8102`
-
-Start them with:
-
-```bash
-docker compose -f docker-compose.simulators.yml up --build
-```
-
 ## Usage
 
 After startup, the development seeders can create initial platform data and demo records when enabled:
@@ -181,6 +168,141 @@ Administrative and management APIs are served under:
 ```text
 /api/**
 ```
+
+## Using Simulators with the Gatekeeper API
+
+The repository includes two lightweight FastAPI simulator services that act as upstream APIs for local gateway testing. They are in-memory CRUD APIs with no authentication of their own; Gatekeeper handles API keys, scopes, rate limits, and usage logging when traffic is routed through the gateway.
+
+| Service | Base URL | Role |
+| --- | --- | --- |
+| Organization registered service | `http://localhost:8101` | Simulates an organization-owned API registered in Gatekeeper |
+| Partner consumer service | `http://localhost:8102` | Simulates a partner application consuming a registered service |
+
+Start the simulators (Gatekeeper can run separately on port `8080`):
+
+```bash
+docker compose -f docker-compose.simulators.yml up --build
+```
+
+On Windows PowerShell:
+
+```powershell
+docker compose -f docker-compose.simulators.yml up --build
+```
+
+Each simulator exposes interactive OpenAPI docs at `/docs` (for example `http://localhost:8101/docs`).
+
+### Gateway path mapping
+
+When a service `base_url` points at a simulator, the gateway strips the organization and service prefix and forwards the remainder to the upstream host.
+
+| Client request | Upstream request (base `http://localhost:8101`) |
+| --- | --- |
+| `POST /gateway/acme-fintech/orders-api/registered-services` | `POST http://localhost:8101/registered-services` |
+| `GET /gateway/acme-fintech/orders-api/registered-services/{id}` | `GET http://localhost:8101/registered-services/{id}` |
+
+Use the management API (`/api/**`) to register the service, define route rules whose `path_pattern` values match simulator paths, create a consumer and API key with scopes that satisfy those rules, then call the gateway with `X-Api-Key`.
+
+### Typical setup workflow
+
+1. Start Gatekeeper and the simulator stack.
+2. Authenticate to Gatekeeper (for example log in as the seeded admin or a demo user when `app.demo-seed.enabled=true`).
+3. Create or select an organization and note its `slug` (demo example: `acme-fintech`).
+4. Register an API service with `base_url` set to `http://localhost:8101` or `http://localhost:8102`, and optional `internal_auth_header_name` / `internal_secret` if you want the gateway to inject an upstream header (simulators ignore unknown headers).
+5. Add route rules for each simulator path and HTTP method, each with a `required_scope` string.
+6. Create an API consumer and issue an API key whose scopes include every scope required by the routes you plan to call.
+7. Send traffic to `/gateway/{orgSlug}/{serviceSlug}/...` with the `X-Api-Key` header.
+
+Example route rules for the organization registered service (`8101`):
+
+| Method | Path pattern | Example scope |
+| --- | --- | --- |
+| POST | `/registered-services` | `registered-services.write` |
+| GET | `/registered-services/**` | `registered-services.read` |
+| PUT | `/registered-services/**` | `registered-services.write` |
+| DELETE | `/registered-services/**` | `registered-services.write` |
+
+Example route rules for the partner consumer service (`8102`):
+
+| Method | Path pattern | Example scope |
+| --- | --- | --- |
+| POST | `/partner-consumers` | `partner-consumers.write` |
+| GET | `/partner-consumers/**` | `partner-consumers.read` |
+| PUT | `/partner-consumers/**` | `partner-consumers.write` |
+| DELETE | `/partner-consumers/**` | `partner-consumers.write` |
+
+Example gateway call after setup (replace slugs, service slug, key, and UUID):
+
+```http
+POST /gateway/acme-fintech/orders-api/registered-services HTTP/1.1
+Host: localhost:8080
+X-Api-Key: gk_live_your_key
+Content-Type: application/json
+
+{
+  "organization_id": "org-ga",
+  "service_name": "Claims API",
+  "base_url": "https://claims.example.test",
+  "status": "ACTIVE",
+  "scopes": ["claims:read", "claims:write"]
+}
+```
+
+You can hit simulators directly on ports `8101` / `8102` for quick CRUD checks without the gateway. Use the gateway path when validating API keys, scopes, rate limits, internal auth injection, and usage logs.
+
+Postman collections for direct simulator calls and for Gatekeeper management live under [simulators/postman](simulators/postman) and [postman/gatekeeper.postman_collection.json](postman/gatekeeper.postman_collection.json). The Gatekeeper collection includes examples that register a service with `base_url` `http://localhost:8101`.
+
+### Organization registered service endpoints
+
+Base URL: `http://localhost:8101`
+
+| Request Type | URL | Functionality | Access |
+| --- | --- | --- | --- |
+| POST | `/registered-services` | Create an in-memory registered service record; returns `201` with a generated `id`. | Public |
+| GET | `/registered-services/{service_id}` | Get a registered service by UUID. | Public |
+| PUT | `/registered-services/{service_id}` | Replace a registered service by UUID. | Public |
+| DELETE | `/registered-services/{service_id}` | Delete a registered service by UUID; returns `204`. | Public |
+
+Create body (`application/json`):
+
+```json
+{
+  "organization_id": "org-ga",
+  "service_name": "Claims API",
+  "base_url": "https://claims.example.test",
+  "status": "ACTIVE",
+  "scopes": ["claims:read", "claims:write"]
+}
+```
+
+Update body uses the same fields (all required on PUT). Responses include the request fields plus `id` (UUID).
+
+### Partner consumer service endpoints
+
+Base URL: `http://localhost:8102`
+
+| Request Type | URL | Functionality | Access |
+| --- | --- | --- | --- |
+| POST | `/partner-consumers` | Create an in-memory partner consumer record; returns `201` with a generated `id`. | Public |
+| GET | `/partner-consumers/{consumer_id}` | Get a partner consumer by UUID. | Public |
+| PUT | `/partner-consumers/{consumer_id}` | Replace a partner consumer by UUID. | Public |
+| DELETE | `/partner-consumers/{consumer_id}` | Delete a partner consumer by UUID; returns `204`. | Public |
+
+Create body (`application/json`):
+
+```json
+{
+  "partner_name": "Acme Integration Partner",
+  "contact_email": "integrations@acme.example",
+  "requested_service_id": "claims-api",
+  "status": "PENDING",
+  "allowed_scopes": ["claims:read"]
+}
+```
+
+Update body uses the same fields (all required on PUT). Responses include the request fields plus `id` (UUID).
+
+Simulator data is stored in process memory only and is cleared when a container restarts. See [simulators/README.md](simulators/README.md) for simulator-specific notes.
 
 ## Final API Spec
 
@@ -398,9 +520,10 @@ The final ERD is documented in [diagrams/erd-final.md](diagrams/erd-final.md).
 
 ## Documentation
 
-- [README.md](README.md): project overview and local setup
+- [README.md](README.md): project overview, local setup, and simulator usage with the gateway
 - [diagrams/erd-final.md](diagrams/erd-final.md): final entity relationship diagram
 - [drafts/api-spec/api-endpoints.md](drafts/api-spec/api-endpoints.md): source endpoint reference mirrored in the Final API Spec section
+- [simulators/README.md](simulators/README.md): simulator services overview and Postman collections
 - [docker-compose.simulators.yml](docker-compose.simulators.yml): simulator service configuration
 
 ## Testing
@@ -439,9 +562,33 @@ Do not reuse the development secrets in production.
 
 ## Resources
 
-*Yet to be compiled and filled*
+### Security
+- [OWASP API Security Top 10](https://owasp.org/API-Security/editions/2023/en/0x00-header/)
+- [OWASP CSS | REST Security](https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html)
+- [OWASP CSS | JWT](https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html)
+- [OWASP CSS | Cryptographic Storage](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html)
+- [OWASP CSS | Authorization & Access Control](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)
+- [OWASP CSS | Multi-Tenant App Security](https://cheatsheetseries.owasp.org/cheatsheets/Multi_Tenant_Security_Cheat_Sheet.html)
+- [OWASP CSS | Forgot Password](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)
+
+
+### Multi-Tenancy & SaaS
+- [Guidance for Multi-Tenant Architectures on AWS](https://aws.amazon.com/solutions/guidance/multi-tenant-architectures-on-aws/)
+- [SaaS Architecture Fundamentals](https://docs.aws.amazon.com/whitepapers/latest/saas-architecture-fundamentals/)
+- [Let's Architect! Designing archetictures for multi-tenancy](https://aws.amazon.com/blogs/architecture/lets-architect-multi-tenant-saas-architectures/)
+
+### API Gateway & API Management
+
+- [API Gateway Pattern](https://microservices.io/patterns/apigateway.html)
+- [API Gateway Design](https://learn.microsoft.com/en-us/azure/architecture/microservices/design/gateway)
+- [BFF](https://samnewman.io/patterns/architectural/bff/)
+- [Azure API Management](https://learn.microsoft.com/en-us/azure/api-management/api-management-key-concepts)
+- [Rate Limit Policy](https://learn.microsoft.com/en-us/azure/api-management/rate-limit-by-key-policy)
+- [Spring Cloud Gateway](https://docs.spring.io/spring-cloud-gateway/reference/index.html)
+- [API Keys](https://docs.cloud.google.com/apigee/docs/api-platform/security/api-keys)
+- [Best practices for managing secret API keys](https://docs.stripe.com/keys-best-practices)
 
 ---
 ## Related Projects' Repositories
 
-- [Front-End]()
+[Front-End](https://github.com/read2see/gatekeeper-fe)
